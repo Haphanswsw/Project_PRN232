@@ -1,0 +1,140 @@
+@page
+@model StageFlow.Pages.ArtistDetailModel
+@{
+    ViewData["Title"] = "Chi tiết Nghệ sĩ - StageFlow";
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>@ViewData["Title"]</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="~/css/main.css">
+</head>
+<body class="bg-slate-950 text-slate-50">
+    <nav class="border-b border-slate-800 sticky top-0 z-50 bg-slate-950/95 backdrop-blur">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <a href="/Discovery" class="text-slate-400 hover:text-slate-50 transition-colors">← Quay lại</a>
+            </div>
+            <div class="flex items-center gap-4">
+                <a href="/MyBookings" class="text-slate-400 hover:text-slate-50 transition-colors">Booking của tôi</a>
+                <a href="/" class="text-slate-400 hover:text-slate-50 transition-colors">Đăng xuất</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-4xl mx-auto px-4 py-12">
+        <!-- Profile Section -->
+        <div class="bg-slate-800/50 border border-slate-700 rounded-2xl overflow-hidden mb-12">
+            <div class="h-40 bg-gradient-to-r from-amber-400/20 to-orange-500/20"></div>
+            
+            <div class="px-8 py-8 -mt-20 relative">
+                <div class="flex flex-col md:flex-row gap-8">
+                    <img src="https://via.placeholder.com/200" alt="Artist" id="artistAvatar" class="w-40 h-40 rounded-xl border-4 border-slate-950 object-cover">
+                    
+                    <div class="flex-1">
+                        <h1 class="text-4xl font-bold mb-2" id="stageName">Nhạc sĩ Vàng</h1>
+                        <p class="text-xl text-amber-400 mb-4" id="genres">Pop, Ballad, Soul</p>
+                        
+                        <div class="flex items-center gap-4 mb-4">
+                            <div class="flex items-center gap-1">
+                                <span class="text-amber-400" id="ratingStars">★★★★★</span>
+                                <span class="text-slate-400" id="rating">(4.9 - 120 đánh giá)</span>
+                            </div>
+                        </div>
+
+                        <p class="text-slate-300 mb-6" id="bio">Tôi là một ca sĩ chuyên nghiệp với 10+ năm kinh nghiệm trong lĩnh vực âm nhạc.</p>
+
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                            <div class="bg-slate-700/50 rounded-lg p-4">
+                                <p class="text-2xl font-bold text-amber-400" id="price">500K</p>
+                                <p class="text-sm text-slate-400">/giờ</p>
+                            </div>
+                            <div class="bg-slate-700/50 rounded-lg p-4">
+                                <p class="text-2xl font-bold">10+</p>
+                                <p class="text-sm text-slate-400">Năm kinh nghiệm</p>
+                            </div>
+                            <div class="bg-slate-700/50 rounded-lg p-4">
+                                <p class="text-2xl font-bold">500+</p>
+                                <p class="text-sm text-slate-400">Show</p>
+                            </div>
+                            <div class="bg-slate-700/50 rounded-lg p-4">
+                                <p class="text-2xl font-bold" id="location">Hà Nội</p>
+                                <p class="text-sm text-slate-400">Địa điểm</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Availability Section -->
+        <div class="bg-slate-800/50 border border-slate-700 rounded-2xl p-8 mb-12">
+            <h2 class="text-2xl font-bold mb-6">Chọn lịch rảnh</h2>
+            
+            <div id="calendar" class="mb-6">
+                <!-- Calendar will be inserted here -->
+            </div>
+
+            <div id="availableSlots" class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+                <!-- Time slots will be inserted here -->
+            </div>
+
+            <button class="w-full py-4 bg-amber-400 text-slate-950 rounded-lg font-semibold hover:bg-amber-300 transition-all duration-300 transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed" id="bookBtn" disabled>
+                Chọn lịch để đặt
+            </button>
+        </div>
+
+        <!-- Reviews Section -->
+        <div class="bg-slate-800/50 border border-slate-700 rounded-2xl p-8">
+            <h2 class="text-2xl font-bold mb-6">Đánh giá từ khách hàng</h2>
+            
+            <div id="reviewsList" class="space-y-6">
+                <!-- Reviews will be inserted here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Booking Modal -->
+    <div id="bookingModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 px-4">
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-8 max-w-md w-full animate-scale-in">
+            <h2 class="text-2xl font-bold mb-6">Xác nhận Đặt lịch</h2>
+            
+            <div class="bg-slate-700/50 rounded-lg p-4 mb-6">
+                <p class="text-slate-400 text-sm mb-2">Nghệ sĩ</p>
+                <p class="text-lg font-semibold mb-4" id="modalArtistName">Nhạc sĩ Vàng</p>
+                
+                <p class="text-slate-400 text-sm mb-2">Thời gian</p>
+                <p class="text-lg font-semibold mb-4" id="modalTime">19:00 - 22:00</p>
+                
+                <p class="text-slate-400 text-sm mb-2">Tổng giá</p>
+                <p class="text-2xl font-bold text-amber-400" id="modalPrice">1.500.000 VNĐ</p>
+            </div>
+
+            <form id="bookingForm" class="space-y-4 mb-6">
+                <div>
+                    <label class="block text-sm font-semibold mb-2">Tên sự kiện</label>
+                    <input type="text" id="eventTitle" required class="w-full px-4 py-3 bg-slate-700/50 border border-slate-600 rounded-lg focus:outline-none focus:border-amber-400 transition-all" placeholder="Tiệc sinh nhật">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold mb-2">Địa điểm sự kiện</label>
+                    <input type="text" id="eventLocation" required class="w-full px-4 py-3 bg-slate-700/50 border border-slate-600 rounded-lg focus:outline-none focus:border-amber-400 transition-all" placeholder="Quán cà phê 123">
+                </div>
+            </form>
+
+            <div class="flex gap-4">
+                <button onclick="closeBookingModal()" class="flex-1 py-3 border border-slate-600 rounded-lg hover:bg-slate-700/50 transition-all">Hủy</button>
+                <button onclick="submitBooking()" class="flex-1 py-3 bg-amber-400 text-slate-950 rounded-lg font-semibold hover:bg-amber-300 transition-all">Gửi yêu cầu</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="~/js/artist-detail.js"></script>
+</body>
+</html>
+

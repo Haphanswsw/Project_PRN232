@@ -1,0 +1,117 @@
+@page
+@model StageFlow.Pages.AdminDashboardModel
+@{
+    ViewData["Title"] = "Admin Dashboard - StageFlow";
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>@ViewData["Title"]</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="~/css/main.css">
+</head>
+<body class="bg-slate-950 text-slate-50">
+    <nav class="border-b border-slate-800 sticky top-0 z-50 bg-slate-950/95 backdrop-blur">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 bg-gradient-to-br from-amber-400 to-orange-500 rounded-lg flex items-center justify-center">
+                    <span class="text-slate-950 font-bold text-lg">S</span>
+                </div>
+                <span class="font-bold text-xl hidden sm:inline">StageFlow Admin</span>
+            </div>
+            <a href="/" class="text-slate-400 hover:text-slate-50 transition-colors">Đăng xuất</a>
+        </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto px-4 py-12">
+        <h1 class="text-4xl font-bold mb-8">Admin Dashboard</h1>
+
+        <!-- Stats Overview -->
+        <div class="grid md:grid-cols-4 gap-6 mb-12">
+            <div class="bg-slate-800/50 border border-slate-700 rounded-xl p-6 hover:border-amber-400/50 transition-all">
+                <p class="text-slate-400 text-sm mb-2">Tổng người dùng</p>
+                <p class="text-3xl font-bold" id="totalUsers">1,234</p>
+            </div>
+            <div class="bg-slate-800/50 border border-slate-700 rounded-xl p-6 hover:border-amber-400/50 transition-all">
+                <p class="text-slate-400 text-sm mb-2">Nghệ sĩ</p>
+                <p class="text-3xl font-bold" id="totalArtists">342</p>
+            </div>
+            <div class="bg-slate-800/50 border border-slate-700 rounded-xl p-6 hover:border-amber-400/50 transition-all">
+                <p class="text-slate-400 text-sm mb-2">Booking tháng này</p>
+                <p class="text-3xl font-bold" id="monthlyBookings">567</p>
+            </div>
+            <div class="bg-slate-800/50 border border-slate-700 rounded-xl p-6 hover:border-amber-400/50 transition-all">
+                <p class="text-slate-400 text-sm mb-2">Doanh thu</p>
+                <p class="text-3xl font-bold text-amber-400" id="totalRevenue">125M</p>
+            </div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="flex gap-4 mb-8 border-b border-slate-700 overflow-x-auto">
+            <button class="tab-btn px-6 py-4 border-b-2 border-amber-400 text-amber-400 whitespace-nowrap" data-tab="users">
+                Quản lý Người dùng
+            </button>
+            <button class="tab-btn px-6 py-4 border-b-2 border-transparent text-slate-400 hover:text-slate-50 whitespace-nowrap" data-tab="bookings">
+                Quản lý Booking
+            </button>
+            <button class="tab-btn px-6 py-4 border-b-2 border-transparent text-slate-400 hover:text-slate-50 whitespace-nowrap" data-tab="logs">
+                Nhật ký hệ thống
+            </button>
+        </div>
+
+        <!-- Users Tab -->
+        <div id="users-tab" class="tab-content">
+            <div class="bg-slate-800/50 border border-slate-700 rounded-2xl p-8">
+                <h2 class="text-2xl font-bold mb-6">Quản lý Người dùng</h2>
+                <div class="mb-6 flex gap-4">
+                    <input type="text" id="userSearch" placeholder="Tìm kiếm..." class="flex-1 px-4 py-2 bg-slate-700/50 border border-slate-600 rounded-lg focus:outline-none focus:border-amber-400 transition-all">
+                    <select id="roleFilter" class="px-4 py-2 bg-slate-700/50 border border-slate-600 rounded-lg focus:outline-none focus:border-amber-400 transition-all">
+                        <option>Tất cả vai trò</option>
+                        <option>Customer</option>
+                        <option>Artist</option>
+                    </select>
+                </div>
+                <div id="usersTable" class="overflow-x-auto">
+                    <!-- Users table will be inserted here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Bookings Tab -->
+        <div id="bookings-tab" class="tab-content hidden">
+            <div class="bg-slate-800/50 border border-slate-700 rounded-2xl p-8">
+                <h2 class="text-2xl font-bold mb-6">Quản lý Booking</h2>
+                <div class="mb-6">
+                    <select id="statusFilter" class="px-4 py-2 bg-slate-700/50 border border-slate-600 rounded-lg focus:outline-none focus:border-amber-400 transition-all">
+                        <option>Tất cả trạng thái</option>
+                        <option>Pending</option>
+                        <option>Confirmed</option>
+                        <option>Completed</option>
+                        <option>Cancelled</option>
+                    </select>
+                </div>
+                <div id="bookingsTable" class="overflow-x-auto">
+                    <!-- Bookings table will be inserted here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Logs Tab -->
+        <div id="logs-tab" class="tab-content hidden">
+            <div class="bg-slate-800/50 border border-slate-700 rounded-2xl p-8">
+                <h2 class="text-2xl font-bold mb-6">Nhật ký hệ thống</h2>
+                <div id="logsTable" class="overflow-x-auto space-y-2">
+                    <!-- Logs table will be inserted here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="~/js/admin-dashboard.js"></script>
+</body>
+</html>
+
