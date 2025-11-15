@@ -75,9 +75,45 @@
                         <option>Artist</option>
                     </select>
                 </div>
-                <div id="usersTable" class="overflow-x-auto">
-                    <!-- Users table will be inserted here -->
-                </div>
+            <div id="usersTable" class="overflow-x-auto">
+                <table class="w-full text-left">
+                    <thead class="border-b border-slate-600">
+                        <tr>
+                            <th class="pb-3 text-slate-400">ID</th>
+                            <th class="pb-3 text-slate-400">Tên</th>
+                            <th class="pb-3 text-slate-400">Email</th>
+                            <th class="pb-3 text-slate-400">Vai trò</th>
+                            <th class="pb-3 text-slate-400">Trạng thái</th>
+                            <th class="pb-3 text-slate-400">Ngày tạo</th>
+                            <th class="pb-3 text-slate-400">Hành động</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var user in Model.Users)
+                        {
+                            <tr class="border-b border-slate-700 hover:bg-slate-700/30 transition-colors">
+                                <td class="py-4">@user.Id</td>
+                                <td class="py-4">@user.Name</td>
+                                <td class="py-4">@user.Email</td>
+                                <td class="py-4">
+                                    <span class="px-2 py-1 rounded @(user.Role == "artist" ? "bg-amber-400/20 text-amber-400" : "bg-blue-400/20 text-blue-400") text-xs">
+                                        @user.Role
+                                    </span>
+                                </td>
+                                <td class="py-4">
+                                    <span class="px-2 py-1 rounded @(user.Status == "active" ? "bg-green-400/20 text-green-400" : "bg-red-400/20 text-red-400") text-xs">
+                                        @user.Status
+                                    </span>
+                                </td>
+                                <td class="py-4">@user.CreatedAt</td>
+                                <td class="py-4">
+                                    <button class="text-amber-400 hover:text-amber-300 text-sm">Chi tiết</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
             </div>
         </div>
 
@@ -95,7 +131,35 @@
                     </select>
                 </div>
                 <div id="bookingsTable" class="overflow-x-auto">
-                    <!-- Bookings table will be inserted here -->
+                    <table class="w-full text-left">
+                        <thead class="border-b border-slate-600">
+                            <tr>
+                                <th class="pb-3 text-slate-400">ID</th>
+                                <th class="pb-3 text-slate-400">Khách hàng</th>
+                                <th class="pb-3 text-slate-400">Nghệ sĩ</th>
+                                <th class="pb-3 text-slate-400">Sự kiện</th>
+                                <th class="pb-3 text-slate-400">Ngày</th>
+                                <th class="pb-3 text-slate-400">Trạng thái</th>
+                                <th class="pb-3 text-slate-400">Giá</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var booking in Model.Bookings)
+                            {
+                                <tr class="border-b border-slate-700 hover:bg-slate-700/30 transition-colors">
+                                    <td class="py-4">@booking.Id</td>
+                                    <td class="py-4">@booking.Customer</td>
+                                    <td class="py-4">@booking.Artist</td>
+                                    <td class="py-4">@booking.EventTitle</td>
+                                    <td class="py-4">@booking.Date</td>
+                                    <td class="py-4">
+                                        <span class="badge-@booking.Status">@booking.Status</span>
+                                    </td>
+                                    <td class="py-4 text-amber-400 font-semibold">@booking.Price.ToString("#,##0") VNĐ</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </div>
@@ -105,13 +169,24 @@
             <div class="bg-slate-800/50 border border-slate-700 rounded-2xl p-8">
                 <h2 class="text-2xl font-bold mb-6">Nhật ký hệ thống</h2>
                 <div id="logsTable" class="overflow-x-auto space-y-2">
-                    <!-- Logs table will be inserted here -->
+                    @foreach (var log in Model.Logs)
+                    {
+                        <div class="bg-slate-700/50 rounded-lg p-4 border border-slate-600 hover:border-amber-400/50 transition-all">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <p class="font-semibold">@log.Action</p>
+                                    <p class="text-slate-400 text-sm">User: @log.User</p>
+                                    <p class="text-slate-400 text-sm">Time: @log.Timestamp</p>
+                                </div>
+                                <span class="px-2 py-1 rounded text-xs @(log.Status == "success" ? "bg-green-400/20 text-green-400" : "bg-red-400/20 text-red-400")">
+                                    @log.Status
+                                </span>
+                            </div>
+                        </div>
+                    }
                 </div>
             </div>
         </div>
     </div>
-
-    <script src="~/js/admin-dashboard.js"></script>
 </body>
 </html>
-

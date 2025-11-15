@@ -58,11 +58,26 @@
 
         <!-- Artists Grid -->
         <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8" id="artistsGrid">
-            <!-- Artist cards will be inserted here -->
+            @foreach (var artist in Model.Artists)
+            {
+                <a href="/ArtistDetail?id=@artist.Id" class="group bg-slate-800/50 border border-slate-700 rounded-2xl overflow-hidden hover:border-amber-400/50 transition-all duration-300 card-hover transform hover:scale-105">
+                    <div class="relative h-48 overflow-hidden">
+                        <img src="@artist.AvatarUrl" alt="@artist.StageName" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300">
+                    </div>
+                    <div class="p-6">
+                        <h3 class="text-xl font-bold mb-2 group-hover:text-amber-400 transition-colors">@artist.StageName</h3>
+                        <p class="text-slate-400 text-sm mb-3">@artist.Genres</p>
+                        <div class="flex justify-between items-center mb-4">
+                            <span class="text-amber-400 font-semibold">★@artist.RatingAvg</span>
+                            <span class="text-slate-300 font-semibold">@artist.PricePerHour VNĐ/h</span>
+                        </div>
+                        <button class="w-full py-2 bg-amber-400/20 text-amber-400 rounded-lg hover:bg-amber-400 hover:text-slate-950 transition-all duration-300">
+                            Xem chi tiết
+                        </button>
+                    </div>
+                </a>
+            }
         </div>
     </div>
-
-    <script src="~/js/discovery.js"></script>
 </body>
 </html>
-

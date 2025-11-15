@@ -40,7 +40,7 @@
                 <div class="flex justify-between items-start">
                     <div>
                         <p class="text-slate-400 text-sm mb-2">Doanh thu tháng này</p>
-                        <p class="text-3xl font-bold" id="monthlyRevenue">25.000.000 VNĐ</p>
+                        <p class="text-3xl font-bold">@Model.Stats.MonthlyRevenue.ToString("#,##0") VNĐ</p>
                     </div>
                     <div class="w-12 h-12 bg-amber-400/20 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
                         <svg class="w-6 h-6 text-amber-400" fill="currentColor" viewBox="0 0 20 20">
@@ -54,7 +54,7 @@
                 <div class="flex justify-between items-start">
                     <div>
                         <p class="text-slate-400 text-sm mb-2">Booking chờ duyệt</p>
-                        <p class="text-3xl font-bold" id="pendingCount">5</p>
+                        <p class="text-3xl font-bold">@Model.Stats.PendingCount</p>
                     </div>
                     <div class="w-12 h-12 bg-orange-400/20 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
                         <svg class="w-6 h-6 text-orange-400" fill="currentColor" viewBox="0 0 20 20">
@@ -68,7 +68,7 @@
                 <div class="flex justify-between items-start">
                     <div>
                         <p class="text-slate-400 text-sm mb-2">Đánh giá trung bình</p>
-                        <p class="text-3xl font-bold" id="avgRating">4.8</p>
+                        <p class="text-3xl font-bold">@Model.Stats.AvgRating</p>
                         <p class="text-slate-400 text-sm mt-2">★★★★★</p>
                     </div>
                     <div class="w-12 h-12 bg-amber-400/20 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
@@ -84,7 +84,40 @@
         <div class="bg-slate-800/50 border border-slate-700 rounded-2xl p-8 mb-12">
             <h2 class="text-2xl font-bold mb-6">Yêu cầu đang chờ duyệt</h2>
             <div id="pendingBookings" class="space-y-4">
-                <!-- Pending bookings will be inserted here -->
+                @if (Model.PendingBookings.Any())
+                {
+                    @foreach (var booking in Model.PendingBookings)
+                    {
+                        <div class="bg-slate-700/50 rounded-lg p-4 border border-slate-600 hover:border-amber-400/50 transition-all">
+                            <div class="flex justify-between items-start mb-3">
+                                <div>
+                                    <h3 class="font-semibold text-lg">@booking.EventTitle</h3>
+                                    <p class="text-slate-400 text-sm">Khách: @booking.CustomerName</p>
+                                    <p class="text-slate-400 text-sm">Ngày: @booking.EventDate @booking.StartTime</p>
+                                </div>
+                                <span class="text-amber-400 font-bold">@booking.Price.ToString("#,##0") VNĐ</span>
+                            </div>
+                            <div class="flex gap-2">
+                                <form method="post" asp-page-handler="AcceptBooking" class="inline">
+                                    <input type="hidden" name="bookingId" value="@booking.Id" />
+                                    <button type="submit" class="flex-1 px-3 py-2 bg-green-500/20 text-green-300 rounded hover:bg-green-500/40 transition-all text-sm">
+                                        Chấp nhận
+                                    </button>
+                                </form>
+                                <form method="post" asp-page-handler="RejectBooking" class="inline">
+                                    <input type="hidden" name="bookingId" value="@booking.Id" />
+                                    <button type="submit" class="flex-1 px-3 py-2 bg-red-500/20 text-red-300 rounded hover:bg-red-500/40 transition-all text-sm">
+                                        Từ chối
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <p class="text-center text-slate-400 py-8">Không có yêu cầu nào</p>
+                }
             </div>
         </div>
 
@@ -92,12 +125,28 @@
         <div class="bg-slate-800/50 border border-slate-700 rounded-2xl p-8">
             <h2 class="text-2xl font-bold mb-6">Lịch diễn sắp tới</h2>
             <div id="upcomingBookings" class="space-y-4">
-                <!-- Upcoming bookings will be inserted here -->
+                @if (Model.UpcomingBookings.Any())
+                {
+                    @foreach (var booking in Model.UpcomingBookings)
+                    {
+                        <div class="bg-slate-700/50 rounded-lg p-4 border border-slate-600 hover:border-amber-400/50 transition-all">
+                            <div class="flex justify-between items-start">
+                                <div>
+                                    <h3 class="font-semibold text-lg">@booking.EventTitle</h3>
+                                    <p class="text-slate-400 text-sm">Khách: @booking.CustomerName</p>
+                                    <p class="text-slate-400 text-sm">Ngày: @booking.EventDate @booking.StartTime</p>
+                                </div>
+                                <span class="text-amber-400 font-bold">@booking.Price.ToString("#,##0") VNĐ</span>
+                            </div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <p class="text-center text-slate-400 py-8">Không có lịch diễn nào</p>
+                }
             </div>
         </div>
     </div>
-
-    <script src="~/js/artist-dashboard.js"></script>
 </body>
 </html>
-
