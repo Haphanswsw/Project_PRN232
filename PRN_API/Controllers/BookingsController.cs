@@ -46,6 +46,39 @@ namespace PRN_API.Controllers
             return await _context.Bookings.ToListAsync();
         }
 
+        // GET: api/Bookings/my-bookings
+        [HttpGet("my-bookings")]
+        [Authorize]
+        public async Task<ActionResult<IEnumerable<object>>> GetMyBookings()
+        {
+            // Get the user ID from JWT token
+            var userIdClaim = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier);
+            if (userIdClaim == null || !int.TryParse(userIdClaim.Value, out int customerId))
+            {
+                return Unauthorized("Invalid or missing user token");
+            }
+
+            var bookings = await _context.Bookings
+                .Include(b => b.Artist)
+                .Where(b => b.CustomerId == customerId)
+                .OrderByDescending(b => b.CreatedAt)
+                .Select(b => new {
+                    b.Id,
+                    b.EventTitle,
+                    b.EventLocation,
+                    b.StartTime,
+                    b.EndTime,
+                    b.Status,
+                    b.Price,
+                    b.CreatedAt,
+                    ArtistName = b.Artist.FullName,
+                    ArtistId = b.ArtistId
+                })
+                .ToListAsync();
+
+            return bookings;
+        }
+
         // GET: api/Bookings/5
         [HttpGet("{id}")]
         public async Task<ActionResult<Booking>> GetBooking(int id)
