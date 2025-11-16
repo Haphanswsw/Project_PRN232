@@ -5,6 +5,16 @@
     Layout = null;
 }
 
+@{
+    // Get selected slot from query string or form
+    var selectedSlotId = Request.Query["selectedSlot"].FirstOrDefault() ?? "";
+    int.TryParse(selectedSlotId, out int selectedSlotIdInt);
+
+    // Handle error messages
+    var errorMessage = TempData["ErrorMessage"] as string;
+    var successMessage = TempData["SuccessMessage"] as string;
+}
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -36,36 +46,42 @@
             
             <div class="px-8 py-8 -mt-20 relative">
                 <div class="flex flex-col md:flex-row gap-8">
-                    <img src="https://via.placeholder.com/200" alt="Artist" id="artistAvatar" class="w-40 h-40 rounded-xl border-4 border-slate-950 object-cover">
-                    
+                    <img src="@Model.Artist.AvatarUrl" alt="Artist" class="w-40 h-40 rounded-xl border-4 border-slate-950 object-cover">
+
                     <div class="flex-1">
-                        <h1 class="text-4xl font-bold mb-2" id="stageName">Nhạc sĩ Vàng</h1>
-                        <p class="text-xl text-amber-400 mb-4" id="genres">Pop, Ballad, Soul</p>
-                        
+                        <h1 class="text-4xl font-bold mb-2">@Model.Artist.StageName</h1>
+                        <p class="text-xl text-amber-400 mb-4">@Model.Artist.Genres</p>
+
                         <div class="flex items-center gap-4 mb-4">
                             <div class="flex items-center gap-1">
-                                <span class="text-amber-400" id="ratingStars">★★★★★</span>
-                                <span class="text-slate-400" id="rating">(4.9 - 120 đánh giá)</span>
+                                @{
+                                    var rating = (int)(Model.Artist.RatingAvg ?? 0);
+                                    var stars = string.Concat(Enumerable.Repeat("★", rating)) +
+                                               string.Concat(Enumerable.Repeat("☆", 5 - rating));
+                                    var ratingText = Model.Artist.RatingAvg?.ToString("0.0") ?? "0.0";
+                                }
+                                <span class="text-amber-400">@stars</span>
+                                <span class="text-slate-400">(@ratingText)</span>
                             </div>
                         </div>
 
-                        <p class="text-slate-300 mb-6" id="bio">Tôi là một ca sĩ chuyên nghiệp với 10+ năm kinh nghiệm trong lĩnh vực âm nhạc.</p>
+                        <p class="text-slate-300 mb-6">@Model.Artist.Bio</p>
 
                         <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
                             <div class="bg-slate-700/50 rounded-lg p-4">
-                                <p class="text-2xl font-bold text-amber-400" id="price">500K</p>
+                                <p class="text-2xl font-bold text-amber-400">@(((int)Model.Artist.PricePerHour).ToString("N0") + "K")</p>
                                 <p class="text-sm text-slate-400">/giờ</p>
                             </div>
                             <div class="bg-slate-700/50 rounded-lg p-4">
-                                <p class="text-2xl font-bold">10+</p>
+                                <p class="text-2xl font-bold">@(Model.Artist.ExperienceYears ?? 0)+</p>
                                 <p class="text-sm text-slate-400">Năm kinh nghiệm</p>
                             </div>
                             <div class="bg-slate-700/50 rounded-lg p-4">
-                                <p class="text-2xl font-bold">500+</p>
-                                <p class="text-sm text-slate-400">Show</p>
+                                <p class="text-2xl font-bold">@(Model.Reviews.Count > 0 ? Model.Reviews.Count.ToString() : "-")</p>
+                                <p class="text-sm text-slate-400">Đánh giá</p>
                             </div>
                             <div class="bg-slate-700/50 rounded-lg p-4">
-                                <p class="text-2xl font-bold" id="location">Hà Nội</p>
+                                <p class="text-2xl font-bold">@Model.Artist.Location</p>
                                 <p class="text-sm text-slate-400">Địa điểm</p>
                             </div>
                         </div>
@@ -83,59 +99,116 @@
             </div>
 
             <div id="availableSlots" class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-                <!-- Time slots will be inserted here -->
-            </div>
+                @if (Model.AvailabilitySlots.Any())
+                {
+                    foreach (var slot in Model.AvailabilitySlots)
+                    {
+                        var isSelected = slot.Id == selectedSlotIdInt;
+                        var selectedClass = isSelected ? "border-amber-400 bg-amber-400/20" : "border-slate-600 hover:border-amber-400 hover:bg-amber-400/20";
 
-            <button class="w-full py-4 bg-amber-400 text-slate-950 rounded-lg font-semibold hover:bg-amber-300 transition-all duration-300 transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed" id="bookBtn" disabled>
-                Chọn lịch để đặt
-            </button>
+                        <a href="?id=@Model.Artist.Id&selectedSlot=@slot.Id"
+                           class="p-3 bg-slate-700/50 border-2 @selectedClass rounded-lg transition-all duration-300 slot-btn block text-center">
+                            <div class="text-sm text-slate-400">@(DateTime.TryParse(slot.Date, out var date) ? date.ToString("dd/MM/yyyy") : slot.Date)</div>
+                            <div class="font-semibold">@slot.StartTime - @slot.EndTime</div>
+                        </a>
+                    }
+                }
+                else
+                {
+                    <p class="text-slate-400 text-center col-span-full">Không có lịch rảnh nào</p>
+                }
+            </div>
         </div>
 
         <!-- Reviews Section -->
         <div class="bg-slate-800/50 border border-slate-700 rounded-2xl p-8">
             <h2 class="text-2xl font-bold mb-6">Đánh giá từ khách hàng</h2>
-            
-            <div id="reviewsList" class="space-y-6">
-                <!-- Reviews will be inserted here -->
+
+            <div class="space-y-6">
+                @if (Model.Reviews.Any())
+                {
+                    foreach (var review in Model.Reviews)
+                    {
+                        <div class="border-l-4 border-amber-400 pl-6 py-4">
+                            <div class="flex items-center gap-2 mb-2">
+                                <span class="text-amber-400">@(string.Concat(Enumerable.Repeat("★", (int)review.Rating)) + string.Concat(Enumerable.Repeat("☆", 5 - (int)review.Rating)))</span>
+                                <span class="text-slate-400">(@review.Rating)</span>
+                            </div>
+                            <p class="text-slate-300">@review.Comment</p>
+                            <p class="text-slate-500 text-sm mt-2">- @review.CustomerName</p>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <p class="text-slate-400 text-center">Chưa có đánh giá nào</p>
+                }
             </div>
         </div>
     </div>
 
-    <!-- Booking Modal -->
-    <div id="bookingModal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 px-4">
-        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-8 max-w-md w-full animate-scale-in">
-            <h2 class="text-2xl font-bold mb-6">Xác nhận Đặt lịch</h2>
-            
-            <div class="bg-slate-700/50 rounded-lg p-4 mb-6">
-                <p class="text-slate-400 text-sm mb-2">Nghệ sĩ</p>
-                <p class="text-lg font-semibold mb-4" id="modalArtistName">Nhạc sĩ Vàng</p>
-                
-                <p class="text-slate-400 text-sm mb-2">Thời gian</p>
-                <p class="text-lg font-semibold mb-4" id="modalTime">19:00 - 22:00</p>
-                
-                <p class="text-slate-400 text-sm mb-2">Tổng giá</p>
-                <p class="text-2xl font-bold text-amber-400" id="modalPrice">1.500.000 VNĐ</p>
-            </div>
+    @if (!string.IsNullOrEmpty(selectedSlotId))
+    {
+        var selectedSlot = Model.AvailabilitySlots.FirstOrDefault(s => s.Id == selectedSlotIdInt);
+        if (selectedSlot != null)
+        {
+            // Approximate 3 hours per slot (can be adjusted based on actual times)
+            var hours = 3.0;
+            var totalPrice = (decimal)hours * Model.Artist.PricePerHour;
+            var formattedPrice = string.Format(System.Globalization.CultureInfo.CreateSpecificCulture("vi-VN"), "{0:N0} VNĐ", totalPrice);
 
-            <form id="bookingForm" class="space-y-4 mb-6">
-                <div>
-                    <label class="block text-sm font-semibold mb-2">Tên sự kiện</label>
-                    <input type="text" id="eventTitle" required class="w-full px-4 py-3 bg-slate-700/50 border border-slate-600 rounded-lg focus:outline-none focus:border-amber-400 transition-all" placeholder="Tiệc sinh nhật">
+            <!-- Booking Modal -->
+            <div class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 px-4">
+                <div class="bg-slate-800 border border-slate-700 rounded-2xl p-8 max-w-md w-full animate-scale-in">
+                    <h2 class="text-2xl font-bold mb-6">Xác nhận Đặt lịch</h2>
+
+                    @if (!string.IsNullOrEmpty(errorMessage))
+                    {
+                        <div class="mb-4 p-3 bg-red-500/20 border border-red-500 rounded-lg text-red-400">
+                            @errorMessage
+                        </div>
+                    }
+
+                    @if (!string.IsNullOrEmpty(successMessage))
+                    {
+                        <div class="mb-4 p-3 bg-green-500/20 border border-green-500 rounded-lg text-green-400">
+                            @successMessage
+                        </div>
+                    }
+
+                    <div class="bg-slate-700/50 rounded-lg p-4 mb-6">
+                        <p class="text-slate-400 text-sm mb-2">Nghệ sĩ</p>
+                        <p class="text-lg font-semibold mb-4">@Model.Artist.StageName</p>
+
+                        <p class="text-slate-400 text-sm mb-2">Thời gian</p>
+                        <p class="text-lg font-semibold mb-4">@selectedSlot.StartTime - @selectedSlot.EndTime</p>
+
+                        <p class="text-slate-400 text-sm mb-2">Tổng giá</p>
+                        <p class="text-2xl font-bold text-amber-400">@formattedPrice</p>
+                    </div>
+
+                    <form method="post" asp-page-handler="CreateBooking" class="space-y-4 mb-6">
+                        <div>
+                            <label class="block text-sm font-semibold mb-2">Tên sự kiện</label>
+                            <input type="text" name="eventTitle" required class="w-full px-4 py-3 bg-slate-700/50 border border-slate-600 rounded-lg focus:outline-none focus:border-amber-400 transition-all" placeholder="Tiệc sinh nhật">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-semibold mb-2">Địa điểm sự kiện</label>
+                            <input type="text" name="eventLocation" required class="w-full px-4 py-3 bg-slate-700/50 border border-slate-600 rounded-lg focus:outline-none focus:border-amber-400 transition-all" placeholder="Quán cà phê 123">
+                        </div>
+
+                        <!-- Hidden field to pass slot data -->
+                        <input type="hidden" name="availabilitySlotId" value="@selectedSlot.Id">
+
+                        <div class="flex gap-4">
+                            <a href="?id=@Model.Artist.Id" class="flex-1 py-3 border border-slate-600 rounded-lg hover:bg-slate-700/50 transition-all text-center no-underline">Hủy</a>
+                            <button type="submit" class="flex-1 py-3 bg-amber-400 text-slate-950 rounded-lg font-semibold hover:bg-amber-300 transition-all">Gửi yêu cầu</button>
+                        </div>
+                    </form>
                 </div>
-
-                <div>
-                    <label class="block text-sm font-semibold mb-2">Địa điểm sự kiện</label>
-                    <input type="text" id="eventLocation" required class="w-full px-4 py-3 bg-slate-700/50 border border-slate-600 rounded-lg focus:outline-none focus:border-amber-400 transition-all" placeholder="Quán cà phê 123">
-                </div>
-            </form>
-
-            <div class="flex gap-4">
-                <button onclick="closeBookingModal()" class="flex-1 py-3 border border-slate-600 rounded-lg hover:bg-slate-700/50 transition-all">Hủy</button>
-                <button onclick="submitBooking()" class="flex-1 py-3 bg-amber-400 text-slate-950 rounded-lg font-semibold hover:bg-amber-300 transition-all">Gửi yêu cầu</button>
             </div>
-        </div>
-    </div>
-
-    <script src="~/js/artist-detail.js"></script>
+        }
+    }
 </body>
 </html>

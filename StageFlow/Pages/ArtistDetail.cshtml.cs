@@ -1,14 +1,312 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using System.Net.Http;
+using System.Text.Json;
+using System.Threading.Tasks;
 
 namespace StageFlow.Pages
 {
     public class ArtistDetailModel : PageModel
     {
-        public IActionResult OnGet()
+        private readonly HttpClient _httpClient;
+
+        public ArtistDetailViewModel Artist { get; set; } = new();
+        public List<AvailabilitySlotViewModel> AvailabilitySlots { get; set; } = new();
+        public List<ReviewViewModel> Reviews { get; set; } = new();
+
+        public ArtistDetailModel(HttpClient httpClient)
         {
-            // Artist detail page can be public for browsing
+            _httpClient = httpClient;
+        }
+
+        public class ArtistDetailViewModel
+        {
+            public int Id { get; set; }
+            public string StageName { get; set; } = string.Empty;
+            public string Genres { get; set; } = string.Empty;
+            public decimal PricePerHour { get; set; }
+            public decimal? RatingAvg { get; set; }
+            public string Bio { get; set; } = string.Empty;
+            public byte? ExperienceYears { get; set; }
+            public string Location { get; set; } = string.Empty;
+            public string AvatarUrl { get; set; } = string.Empty;
+        }
+
+        public class AvailabilitySlotViewModel
+        {
+            public int Id { get; set; }
+            public string Date { get; set; } = string.Empty;
+            public string StartTime { get; set; } = string.Empty;
+            public string EndTime { get; set; } = string.Empty;
+            public bool IsBooked { get; set; }
+        }
+
+        public class ReviewViewModel
+        {
+            public int Id { get; set; }
+            public decimal Rating { get; set; }
+            public string Comment { get; set; } = string.Empty;
+            public string CustomerName { get; set; } = string.Empty;
+            public DateTime CreatedAt { get; set; }
+        }
+
+        public async Task<IActionResult> OnGet(int id)
+        {
+            await LoadArtistDetail(id);
+            await LoadAvailabilitySlots(id);
+            await LoadReviews(id);
+
             return Page();
+        }
+
+        private async Task LoadArtistDetail(int artistId)
+        {
+            try
+            {
+                // Copy exact same logic from Discovery
+                var apiUrl = "http://localhost:5293/api/ArtistProfiles";
+                var response = await _httpClient.GetAsync(apiUrl);
+
+                if (response.IsSuccessStatusCode)
+                {
+                    var jsonResponse = await response.Content.ReadAsStringAsync();
+
+                    // Deserialize the API response to ArtistProfile objects
+                    var artistProfiles = JsonSerializer.Deserialize<List<ArtistProfileViewModel>>(jsonResponse,
+                        new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+                    // Find the specific artist by ID
+                    var artistDetail = artistProfiles?.FirstOrDefault(a => a.Id == artistId);
+
+                    if (artistDetail != null)
+                    {
+                        // Debug same as Discovery
+                        var userId = artistDetail.User?.Id;
+                        var userAvatar = artistDetail.User?.AvatarUrl;
+                        Console.WriteLine($"ArtistDetail: Artist {artistDetail.StageName} (user_id={artistDetail.UserId}): User.Id={userId}, User.AvatarUrl='{userAvatar}'");
+
+                        // Use same mapping logic as Discovery
+                        Artist = new ArtistDetailViewModel
+                        {
+                            Id = artistDetail.Id,
+                            StageName = artistDetail.StageName ?? "Unknown Artist",
+                            Genres = artistDetail.Genres ?? "Various",
+                            PricePerHour = artistDetail.PricePerHour,
+                            RatingAvg = artistDetail.RatingAvg,
+                            AvatarUrl = userAvatar ?? "https://img.freepik.com/premium-vector/vector-illustration-singer-avatar_558677-930.jpg",
+                            Bio = "Bio will be added later", // TODO: Add bio to ArtistProfile model
+                            ExperienceYears = artistDetail.ExperienceYears,
+                            Location = artistDetail.Location ?? "Unknown"
+                        };
+                    }
+                    else
+                    {
+                        // Artist not found
+                        Artist = new ArtistDetailViewModel
+                        {
+                            Id = artistId,
+                            StageName = "Artist Not Found",
+                            Genres = "N/A",
+                            AvatarUrl = "https://img.freepik.com/premium-vector/vector-illustration-singer-avatar_558677-930.jpg"
+                        };
+                    }
+                }
+                else
+                {
+                    // Fallback
+                    Artist = new ArtistDetailViewModel
+                    {
+                        Id = artistId,
+                        StageName = "Artist Not Found",
+                        Genres = "N/A",
+                        AvatarUrl = "https://img.freepik.com/premium-vector/vector-illustration-singer-avatar_558677-930.jpg"
+                    };
+                }
+            }
+            catch (Exception)
+            {
+                // Fallback
+                Artist = new ArtistDetailViewModel
+                {
+                    Id = artistId,
+                    StageName = "Error Loading Artist",
+                    Genres = "N/A",
+                    AvatarUrl = "https://img.freepik.com/premium-vector/vector-illustration-singer-avatar_558677-930.jpg"
+                };
+            }
+        }
+
+        private async Task LoadAvailabilitySlots(int artistId)
+        {
+            try
+            {
+                var apiUrl = $"http://localhost:5293/api/ArtistAvailabilities/artist/{artistId}";
+                var response = await _httpClient.GetAsync(apiUrl);
+
+                if (response.IsSuccessStatusCode)
+                {
+                    var jsonResponse = await response.Content.ReadAsStringAsync();
+                    var slots = JsonSerializer.Deserialize<List<AvailabilitySlotApiModel>>(jsonResponse,
+                        new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+                    if (slots != null)
+                    {
+                        AvailabilitySlots = slots.Select(s => new AvailabilitySlotViewModel
+                        {
+                            Id = s.Id,
+                            Date = s.StartTime?.ToString("yyyy-MM-dd") ?? "",
+                            StartTime = s.StartTime?.ToString("HH:mm") ?? "",
+                            EndTime = s.EndTime?.ToString("HH:mm") ?? "",
+                            IsBooked = s.IsBooked
+                        }).ToList();
+                    }
+                }
+                else
+                {
+                    AvailabilitySlots = new List<AvailabilitySlotViewModel>();
+                }
+            }
+            catch (Exception)
+            {
+                AvailabilitySlots = new List<AvailabilitySlotViewModel>();
+            }
+        }
+
+        private async Task LoadReviews(int artistId)
+        {
+            try
+            {
+                var apiUrl = $"http://localhost:5293/api/Reviews/artist/{artistId}";
+                var response = await _httpClient.GetAsync(apiUrl);
+
+                if (response.IsSuccessStatusCode)
+                {
+                    var jsonResponse = await response.Content.ReadAsStringAsync();
+                    var reviews = JsonSerializer.Deserialize<List<ReviewApiModel>>(jsonResponse,
+                        new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+                    if (reviews != null)
+                    {
+                        Reviews = reviews.Select(r => new ReviewViewModel
+                        {
+                            Id = r.Id,
+                            Rating = r.Rating,
+                            Comment = r.Comment ?? "",
+                            CustomerName = r.Customer?.FullName ?? "Anonymous",
+                            CreatedAt = r.CreatedAt
+                        }).ToList();
+                    }
+                }
+                else
+                {
+                    Reviews = new List<ReviewViewModel>();
+                }
+            }
+            catch (Exception)
+            {
+                Reviews = new List<ReviewViewModel>();
+            }
+        }
+
+        private class ArtistProfileViewModel
+        {
+            public int Id { get; set; }
+            public int UserId { get; set; }
+            public string StageName { get; set; } = string.Empty;
+            public string Genres { get; set; } = string.Empty;
+            public decimal PricePerHour { get; set; }
+            public decimal? RatingAvg { get; set; }
+            public byte? ExperienceYears { get; set; }
+            public string Location { get; set; } = string.Empty;
+            public UserViewModel User { get; set; }
+        }
+
+        private class UserViewModel
+        {
+            public int Id { get; set; }
+            public string AvatarUrl { get; set; } = string.Empty;
+        }
+
+        private class AvailabilitySlotApiModel
+        {
+            public int Id { get; set; }
+            public DateTime? StartTime { get; set; }
+            public DateTime? EndTime { get; set; }
+            public bool IsBooked { get; set; }
+        }
+
+        private class ReviewApiModel
+        {
+            public int Id { get; set; }
+            public decimal Rating { get; set; }
+            public string Comment { get; set; } = string.Empty;
+            public DateTime CreatedAt { get; set; }
+            public CustomerViewModel Customer { get; set; }
+        }
+
+        private class CustomerViewModel
+        {
+            public string FullName { get; set; } = string.Empty;
+        }
+
+        public async Task<IActionResult> OnPostCreateBooking(
+            string eventTitle,
+            string eventLocation,
+            int availabilitySlotId)
+        {
+            try
+            {
+                // Get JWT token from cookie
+                var token = Request.Cookies["auth_token"];
+                if (string.IsNullOrEmpty(token))
+                {
+                    TempData["ErrorMessage"] = "Bạn cần đăng nhập để đặt lịch!";
+                    return RedirectToPage("/Login");
+                }
+
+                var bookingRequest = new
+                {
+                    availabilitySlotId = availabilitySlotId,
+                    eventTitle = eventTitle,
+                    eventLocation = eventLocation
+                };
+
+                var apiUrl = "http://localhost:5293/api/Bookings";
+
+                // Clear existing headers to avoid conflicts
+                _httpClient.DefaultRequestHeaders.Clear();
+                _httpClient.DefaultRequestHeaders.Authorization =
+                    new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+                var postResponse = await _httpClient.PostAsJsonAsync(apiUrl, bookingRequest);
+
+                if (postResponse.IsSuccessStatusCode)
+                {
+                    TempData["SuccessMessage"] = "Yêu cầu đặt lịch đã được gửi thành công!";
+                    return RedirectToPage("/MyBookings");
+                }
+                else if (postResponse.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+                {
+                    TempData["ErrorMessage"] = "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại!";
+                    return RedirectToPage("/Login");
+                }
+                else if (postResponse.StatusCode == System.Net.HttpStatusCode.Conflict)
+                {
+                    TempData["ErrorMessage"] = "Lịch hẹn này vừa được đặt. Vui lòng chọn lịch khác!";
+                    return RedirectToPage(new { id = Artist.Id });
+                }
+                else
+                {
+                    var error = await postResponse.Content.ReadAsStringAsync();
+                    TempData["ErrorMessage"] = $"Có lỗi xảy ra: {error}";
+                    return RedirectToPage(new { id = Artist.Id });
+                }
+            }
+            catch (Exception)
+            {
+                TempData["ErrorMessage"] = "Lỗi kết nối server. Vui lòng thử lại sau!";
+                return RedirectToPage(new { id = Artist.Id });
+            }
         }
 
         public IActionResult OnPostLogout()

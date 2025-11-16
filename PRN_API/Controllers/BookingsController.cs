@@ -7,9 +7,26 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PRN_API.Models;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.ComponentModel.DataAnnotations;
 
 namespace PRN_API.Controllers
 {
+    public class BookingRequest
+    {
+        [Required]
+        public int AvailabilitySlotId { get; set; }
+
+        [Required]
+        [StringLength(100)]
+        public string EventTitle { get; set; } = null!;
+
+        [Required]
+        [StringLength(200)]
+        public string EventLocation { get; set; } = null!;
+    }
+
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
@@ -75,14 +92,80 @@ namespace PRN_API.Controllers
         }
 
         // POST: api/Bookings
-        // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
         [HttpPost]
-        public async Task<ActionResult<Booking>> PostBooking(Booking booking)
+        public async Task<IActionResult> PostBooking([FromBody] BookingRequest request)
         {
-            _context.Bookings.Add(booking);
-            await _context.SaveChangesAsync();
+            // Get the user ID from JWT token
+            var userIdClaim = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier);
+            if (userIdClaim == null || !int.TryParse(userIdClaim.Value, out int customerId))
+            {
+                return Unauthorized("Invalid or missing user token");
+            }
 
-            return CreatedAtAction("GetBooking", new { id = booking.Id }, booking);
+            // Find and lock the availability slot
+            var availabilitySlot = await _context.ArtistAvailabilities
+                .FirstOrDefaultAsync(a => a.Id == request.AvailabilitySlotId);
+
+            if (availabilitySlot == null)
+            {
+                return NotFound("Availability slot not found");
+            }
+
+            if (availabilitySlot.IsBooked)
+            {
+                return Conflict("This time slot is already booked");
+            }
+
+            // Get artist's price per hour
+            var artistProfile = await _context.ArtistProfiles
+                .FirstOrDefaultAsync(ap => ap.UserId == availabilitySlot.ArtistId);
+
+            if (artistProfile == null)
+            {
+                return NotFound("Artist profile not found");
+            }
+
+            // Calculate duration and price
+            var duration = availabilitySlot.EndTime - availabilitySlot.StartTime;
+            var hours = duration.TotalHours;
+            var totalPrice = (decimal)hours * artistProfile.PricePerHour;
+
+            using (var transaction = await _context.Database.BeginTransactionAsync())
+            {
+                try
+                {
+                    // Mark slot as booked
+                    availabilitySlot.IsBooked = true;
+                    _context.Entry(availabilitySlot).State = EntityState.Modified;
+
+                    // Create the booking
+                    var booking = new Booking
+                    {
+                        CustomerId = customerId,
+                        ArtistId = availabilitySlot.ArtistId,
+                        EventTitle = request.EventTitle,
+                        EventLocation = request.EventLocation,
+                        StartTime = availabilitySlot.StartTime,
+                        EndTime = availabilitySlot.EndTime,
+                        Status = "Pending",
+                        Price = totalPrice,
+                        CreatedAt = DateTime.UtcNow,
+                        UpdatedAt = DateTime.UtcNow
+                    };
+
+                    _context.Bookings.Add(booking);
+
+                    await _context.SaveChangesAsync();
+                    await transaction.CommitAsync();
+
+                    return CreatedAtAction("GetBooking", new { id = booking.Id }, booking);
+                }
+                catch (Exception)
+                {
+                    await transaction.RollbackAsync();
+                    return BadRequest("Failed to create booking");
+                }
+            }
         }
 
         // DELETE: api/Bookings/5

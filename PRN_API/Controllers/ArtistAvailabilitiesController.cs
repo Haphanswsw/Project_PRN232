@@ -29,6 +29,14 @@ namespace PRN_API.Controllers
             return await _context.ArtistAvailabilities.ToListAsync();
         }
 
+        // GET: api/ArtistAvailabilities/artist/5
+        [HttpGet("artist/{artistId}")]
+        [AllowAnonymous]
+        public async Task<ActionResult<IEnumerable<ArtistAvailability>>> GetAvailabilitiesByArtist(int artistId)
+        {
+            return await _context.ArtistAvailabilities.Where(a => a.ArtistId == artistId && !a.IsBooked).ToListAsync();
+        }
+
         // GET: api/ArtistAvailabilities/5
         [HttpGet("{id}")]
         public async Task<ActionResult<ArtistAvailability>> GetArtistAvailability(int id)

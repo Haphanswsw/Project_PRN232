@@ -58,9 +58,26 @@ namespace PRN_API.Controllers
         // GET: api/ArtistProfiles/5
         [HttpGet("{id}")]
         [AllowAnonymous]
-        public async Task<ActionResult<ArtistProfile>> GetArtistProfile(int id)
+        public async Task<ActionResult<object>> GetArtistProfile(int id)
         {
-            var artistProfile = await _context.ArtistProfiles.FindAsync(id);
+            var artistProfile = await _context.ArtistProfiles
+                .Include(ap => ap.User)
+                .Select(ap => new {
+                    ap.Id,
+                    ap.UserId,
+                    ap.StageName,
+                    ap.Genres,
+                    ap.PricePerHour,
+                    ap.Location,
+                    ap.RatingAvg,
+                    ap.ExperienceYears,
+                    ap.SocialLinks,
+                    User = ap.User != null ? new {
+                        ap.User.Id,
+                        ap.User.AvatarUrl
+                    } : null
+                })
+                .FirstOrDefaultAsync(ap => ap.Id == id);
 
             if (artistProfile == null)
             {

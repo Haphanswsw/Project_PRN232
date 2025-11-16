@@ -29,6 +29,18 @@ namespace PRN_API.Controllers
             return await _context.Reviews.ToListAsync();
         }
 
+        // GET: api/Reviews/artist/5
+        [HttpGet("artist/{artistId}")]
+        [AllowAnonymous]
+        public async Task<ActionResult<IEnumerable<Review>>> GetReviewsByArtist(int artistId)
+        {
+            return await _context.Reviews
+                .Include(r => r.Customer)
+                .Where(r => r.ArtistId == artistId)
+                .OrderByDescending(r => r.CreatedAt)
+                .ToListAsync();
+        }
+
         // GET: api/Reviews/5
         [HttpGet("{id}")]
         public async Task<ActionResult<Review>> GetReview(int id)
