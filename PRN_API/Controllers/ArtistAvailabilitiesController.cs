@@ -178,49 +178,64 @@ namespace PRN_API.Controllers
         [Authorize]
         public async Task<ActionResult<ArtistAvailability>> AddMyAvailability([FromBody] AvailableSlotRequest request)
         {
+            Console.WriteLine($"[AVAILABILITY] Received request: Date={request.Date}, StartTime={request.StartTime}, EndTime={request.EndTime}");
+
             var userIdClaim = User.Claims.FirstOrDefault(c => c.Type == "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier");
             if (userIdClaim == null || !int.TryParse(userIdClaim.Value, out int userId))
             {
+                Console.WriteLine($"[AVAILABILITY] Invalid or missing user token: {userIdClaim?.Value}");
                 return Unauthorized("Invalid or missing user token");
             }
+
+            Console.WriteLine($"[AVAILABILITY] UserId from token: {userId}");
 
             // Get artist profile ID from user ID
             var artistProfile = await _context.ArtistProfiles.FirstOrDefaultAsync(ap => ap.UserId == userId);
             if (artistProfile == null)
             {
+                Console.WriteLine($"[AVAILABILITY] Artist profile not found for user {userId}");
                 return BadRequest("Artist profile not found");
             }
 
             var profileId = artistProfile.Id;
+            Console.WriteLine($"[AVAILABILITY] Found artist profile: ProfileId={profileId}");
 
             // Parse date and time strings and combine them
-            var startDateTime = DateTime.Parse($"{request.Date} {request.StartTime}");
-            var endDateTime = DateTime.Parse($"{request.Date} {request.EndTime}");
-
-            var availability = new ArtistAvailability
-            {
-                ArtistId = (int)profileId,  // Store profile ID, not user ID!
-                StartTime = startDateTime,
-                EndTime = endDateTime,
-                IsBooked = false,
-                CreatedAt = DateTime.Now
-            };
-
-            Console.WriteLine($"[API] Adding availability: UserId={userId}, ProfileId={profileId}, StartTime={startDateTime}, EndTime={endDateTime}");
-
-            _context.ArtistAvailabilities.Add(availability);
-
             try
             {
-                var result = await _context.SaveChangesAsync();
-                Console.WriteLine($"[API] SaveChanges result: {result}, New ID: {availability.Id}");
+                var startDateTime = DateTime.Parse($"{request.Date} {request.StartTime}");
+                var endDateTime = DateTime.Parse($"{request.Date} {request.EndTime}");
 
-                return CreatedAtAction("GetArtistAvailability", new { id = availability.Id }, availability);
+                var availability = new ArtistAvailability
+                {
+                    ArtistId = (int)profileId,  // Store profile ID, not user ID!
+                    StartTime = startDateTime,
+                    EndTime = endDateTime,
+                    IsBooked = false,
+                    CreatedAt = DateTime.Now
+                };
+
+                Console.WriteLine($"[AVAILABILITY] Adding availability: UserId={userId}, ProfileId={profileId}, StartTime={startDateTime}, EndTime={endDateTime}");
+
+                _context.ArtistAvailabilities.Add(availability);
+
+                try
+                {
+                    var result = await _context.SaveChangesAsync();
+                    Console.WriteLine($"[AVAILABILITY] SaveChanges result: {result}, New ID: {availability.Id}");
+
+                    return CreatedAtAction("GetArtistAvailability", new { id = availability.Id }, availability);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[AVAILABILITY] Database error: {ex.Message}");
+                    return StatusCode(500, new { message = "Database error occurred", error = ex.Message });
+                }
             }
-            catch (Exception ex)
+            catch (Exception parseEx)
             {
-                Console.WriteLine($"[API] Database error: {ex.Message}");
-                return StatusCode(500, new { message = "Database error occurred", error = ex.Message });
+                Console.WriteLine($"[AVAILABILITY] Date parsing error: {parseEx.Message}");
+                return BadRequest($"Invalid date/time format: {parseEx.Message}");
             }
         }
 

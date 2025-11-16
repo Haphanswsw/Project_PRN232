@@ -16,6 +16,7 @@ namespace StageFlow.Pages
         public List<BookingDetails> AllBookings { get; set; } = new();
         public List<BookingDetails> PendingBookings { get; set; } = new();
         public List<BookingDetails> ConfirmedBookings { get; set; } = new();
+        public List<BookingDetails> UpcomingGigs { get; set; } = new();
         public List<BookingDetails> CompletedBookings { get; set; } = new();
         public List<BookingDetails> CancelledBookings { get; set; } = new();
         public string ActiveTab { get; set; } = "pending";
@@ -66,6 +67,20 @@ namespace StageFlow.Pages
 
             ActiveTab = tab;
             await LoadArtistBookings();
+
+            // Check for success/error messages from booking actions
+            var successMessage = TempData["SuccessMessage"] as string;
+            if (!string.IsNullOrEmpty(successMessage))
+            {
+                ViewData["SuccessMessage"] = successMessage;
+            }
+
+            var errorMessage = TempData["ErrorMessage"] as string;
+            if (!string.IsNullOrEmpty(errorMessage))
+            {
+                ViewData["ErrorMessage"] = errorMessage;
+            }
+
             return Page();
         }
 
@@ -169,6 +184,7 @@ namespace StageFlow.Pages
             // Categorize bookings
             PendingBookings = AllBookings.Where(b => b.Status == "Pending").ToList();
             ConfirmedBookings = AllBookings.Where(b => b.Status == "Confirmed").ToList();
+            UpcomingGigs = AllBookings.Where(b => b.Status == "Confirmed" && b.StartTime > DateTime.UtcNow).ToList();
             CompletedBookings = AllBookings.Where(b => b.Status == "Completed").ToList();
             CancelledBookings = AllBookings.Where(b => b.Status == "Cancelled").ToList();
         }
@@ -181,6 +197,7 @@ namespace StageFlow.Pages
                 var token = Request.Cookies["auth_token"];
                 if (string.IsNullOrEmpty(token))
                 {
+                    TempData["ErrorMessage"] = "Bạn cần đăng nhập để thực hiện thao tác này!";
                     return;
                 }
 
@@ -194,14 +211,21 @@ namespace StageFlow.Pages
                 var requestData = new { Status = status };
                 var response = await _httpClient.PutAsJsonAsync(apiUrl, requestData);
 
-                if (!response.IsSuccessStatusCode)
+                if (response.IsSuccessStatusCode)
                 {
-                    // Handle error - could add TempData message here
-                    Console.WriteLine($"Failed to update booking status: {response.StatusCode}");
+                    var statusText = GetStatusText(status);
+                    TempData["SuccessMessage"] = $"Đã cập nhật trạng thái booking thành: {statusText}";
+                }
+                else
+                {
+                    var errorResponse = await response.Content.ReadAsStringAsync();
+                    TempData["ErrorMessage"] = $"Không thể cập nhật trạng thái booking: {errorResponse}";
+                    Console.WriteLine($"Failed to update booking status: {response.StatusCode} - {errorResponse}");
                 }
             }
             catch (Exception ex)
             {
+                TempData["ErrorMessage"] = $"Lỗi kết nối server: {ex.Message}";
                 Console.WriteLine($"Error updating booking status: {ex.Message}");
             }
         }

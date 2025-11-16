@@ -36,19 +36,19 @@
         <div class="grid md:grid-cols-4 gap-6 mb-12">
             <div class="bg-slate-800/50 border border-slate-700 rounded-xl p-6 hover:border-amber-400/50 transition-all">
                 <p class="text-slate-400 text-sm mb-2">Tổng người dùng</p>
-                <p class="text-3xl font-bold" id="totalUsers">1,234</p>
+                <p class="text-3xl font-bold">@Model.TotalUsers</p>
             </div>
             <div class="bg-slate-800/50 border border-slate-700 rounded-xl p-6 hover:border-amber-400/50 transition-all">
                 <p class="text-slate-400 text-sm mb-2">Nghệ sĩ</p>
-                <p class="text-3xl font-bold" id="totalArtists">342</p>
+                <p class="text-3xl font-bold">@Model.TotalArtists</p>
             </div>
             <div class="bg-slate-800/50 border border-slate-700 rounded-xl p-6 hover:border-amber-400/50 transition-all">
                 <p class="text-slate-400 text-sm mb-2">Booking tháng này</p>
-                <p class="text-3xl font-bold" id="monthlyBookings">567</p>
+                <p class="text-3xl font-bold">@Model.MonthlyBookings</p>
             </div>
             <div class="bg-slate-800/50 border border-slate-700 rounded-xl p-6 hover:border-amber-400/50 transition-all">
                 <p class="text-slate-400 text-sm mb-2">Doanh thu</p>
-                <p class="text-3xl font-bold text-amber-400" id="totalRevenue">125M</p>
+                <p class="text-3xl font-bold text-amber-400">@Model.MonthlyRevenue.ToString("N0", new System.Globalization.CultureInfo("vi-VN")) VNĐ</p>
             </div>
         </div>
 
@@ -190,5 +190,111 @@
             </div>
         </div>
     </div>
+
+    <script>
+        // Tab functionality
+        document.addEventListener('DOMContentLoaded', function() {
+            const tabs = document.querySelectorAll('.tab-btn');
+            const tabContents = document.querySelectorAll('.tab-content');
+
+            tabs.forEach(tab => {
+                tab.addEventListener('click', function() {
+                    // Remove active state from all tabs
+                    tabs.forEach(t => {
+                        t.classList.remove('border-amber-400', 'text-amber-400');
+                        t.classList.add('border-transparent', 'text-slate-400');
+                    });
+
+                    // Hide all tab contents
+                    tabContents.forEach(content => {
+                        content.classList.add('hidden');
+                    });
+
+                    // Add active state to clicked tab
+                    this.classList.remove('border-transparent', 'text-slate-400');
+                    this.classList.add('border-amber-400', 'text-amber-400');
+
+                    // Show corresponding tab content
+                    const tabName = this.getAttribute('data-tab');
+                    const targetContent = document.getElementById(tabName + '-tab');
+                    if (targetContent) {
+                        targetContent.classList.remove('hidden');
+                    }
+
+                    // Update URL without page reload
+                    const url = new URL(window.location);
+                    url.searchParams.set('tab', tabName);
+                    window.history.replaceState({}, '', url);
+                });
+            });
+
+            // Set initial active tab based on Model.CurrentTab
+            const initialTabName = '@Model.CurrentTab';
+            const initialTabBtn = document.querySelector(`[data-tab="${initialTabName}"]`);
+            if (initialTabBtn) {
+                initialTabBtn.click();
+            } else {
+                // Default to users tab
+                const defaultTabBtn = document.querySelector('[data-tab="users"]');
+                if (defaultTabBtn) {
+                    defaultTabBtn.click();
+                }
+            }
+
+            // Search and filter functionality for users
+            const userSearch = document.getElementById('userSearch');
+            const roleFilter = document.getElementById('roleFilter');
+            const statusFilter = document.getElementById('statusFilter');
+
+            if (userSearch && roleFilter && statusFilter) {
+                function filterUsers() {
+                    const searchText = userSearch.value.toLowerCase();
+                    const selectedRole = roleFilter.value.toLowerCase();
+                    const selectedStatus = statusFilter.value.toLowerCase();
+
+                    const rows = document.querySelectorAll('#usersTable tbody tr');
+
+                    rows.forEach(row => {
+                        const name = row.cells[1].textContent.toLowerCase();
+                        const email = row.cells[2].textContent.toLowerCase();
+                        const role = row.cells[3].textContent.toLowerCase();
+                        const status = row.cells[4].textContent.toLowerCase();
+
+                        const matchesSearch = name.includes(searchText) || email.includes(searchText);
+                        const matchesRole = selectedRole === 'tất cả vai trò' || role.includes(selectedRole) || selectedRole === '';
+                        const matchesStatus = selectedStatus === 'tất cả trạng thái' || status.includes(selectedStatus) || selectedStatus === '';
+
+                        if (matchesSearch && matchesRole && matchesStatus) {
+                            row.style.display = '';
+                        } else {
+                            row.style.display = 'none';
+                        }
+                    });
+                }
+
+                userSearch.addEventListener('input', filterUsers);
+                roleFilter.addEventListener('change', filterUsers);
+            }
+
+            // Filter functionality for bookings
+            const bookingStatusFilter = document.getElementById('statusFilter');
+            if (bookingStatusFilter) {
+                bookingStatusFilter.addEventListener('change', function() {
+                    const selectedStatus = this.value.toLowerCase();
+                    const rows = document.querySelectorAll('#bookingsTable tbody tr');
+
+                    rows.forEach(row => {
+                        const status = row.cells[5].textContent.toLowerCase();
+
+                        if (selectedStatus === 'tất cả trạng thái' || status.includes(selectedStatus) || selectedStatus === '') {
+                            row.style.display = '';
+                        } else {
+                            row.style.display = 'none';
+                        }
+                    });
+                });
+            }
+        });
+    </script>
 </body>
 </html>

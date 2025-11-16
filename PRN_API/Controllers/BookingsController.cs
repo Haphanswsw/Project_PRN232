@@ -233,13 +233,22 @@ namespace PRN_API.Controllers
         {
             // Get the user ID from JWT token (artist ID)
             var userIdClaim = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier);
-            if (userIdClaim == null || !int.TryParse(userIdClaim.Value, out int artistId))
+            if (userIdClaim == null || !int.TryParse(userIdClaim.Value, out int artistUserId))
             {
                 return Unauthorized("Invalid or missing user token");
             }
 
+            // Get the artist's profile ID
+            var artistProfile = await _context.ArtistProfiles
+                .FirstOrDefaultAsync(ap => ap.UserId == artistUserId);
+
+            if (artistProfile == null)
+            {
+                return BadRequest("Artist profile not found");
+            }
+
             var bookings = await _context.Bookings
-                .Where(b => b.ArtistId == artistId)
+                .Where(b => b.ArtistId == artistUserId)
                 .OrderByDescending(b => b.CreatedAt)
                 .Select(b => new {
                     b.Id,
@@ -250,6 +259,7 @@ namespace PRN_API.Controllers
                     b.Status,
                     b.Price,
                     b.CreatedAt,
+                    ArtistId = artistProfile.Id, // ← Return Profile ID for frontend navigation consistency
                     CustomerName = b.Customer.FullName ?? "Unknown Customer"
                 })
                 .ToListAsync();
@@ -262,19 +272,26 @@ namespace PRN_API.Controllers
         [Authorize]
         public async Task<IActionResult> UpdateBookingStatus(int id, [FromBody] UpdateStatusRequest request)
         {
-            // Get the user ID from JWT token (artist ID)
+            // Get the user ID from JWT token
             var userIdClaim = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier);
-            if (userIdClaim == null || !int.TryParse(userIdClaim.Value, out int artistId))
+            if (userIdClaim == null || !int.TryParse(userIdClaim.Value, out int userId))
             {
                 return Unauthorized("Invalid or missing user token");
             }
 
-            var booking = await _context.Bookings
-                .FirstOrDefaultAsync(b => b.Id == id && b.ArtistId == artistId);
-
+            var booking = await _context.Bookings.FirstOrDefaultAsync(b => b.Id == id);
             if (booking == null)
             {
-                return NotFound("Booking not found or not authorized");
+                return NotFound("Booking not found");
+            }
+
+            // Check if user is the artist OR the customer of this booking
+            bool isArtist = booking.ArtistId == userId; // booking.ArtistId is the User.Id of the artist
+            bool isCustomer = booking.CustomerId == userId;
+
+            if (!isArtist && !isCustomer)
+            {
+                return Unauthorized("Not authorized to modify this booking");
             }
 
             // Validate status change
@@ -290,10 +307,26 @@ namespace PRN_API.Controllers
                 return BadRequest("Cannot change status of completed booking");
             }
 
-            // Business rule: Can only cancel Pending bookings
-            if (request.Status == "Cancelled" && booking.Status != "Pending")
+            // Business rules by status and user type
+            if (request.Status == "Confirmed" && !isArtist)
             {
-                return BadRequest("Can only cancel pending bookings");
+                return BadRequest("Only artist can confirm bookings");
+            }
+            if (request.Status == "Completed" && !isCustomer)
+            {
+                return BadRequest("Only customer can mark booking as completed");
+            }
+            if (request.Status == "Cancelled")
+            {
+                // Artists can cancel confirmed bookings, customers can cancel pending ones
+                if (isArtist && booking.Status != "Confirmed")
+                {
+                    return BadRequest("Artists can only cancel confirmed bookings");
+                }
+                if (isCustomer && booking.Status != "Pending")
+                {
+                    return BadRequest("Customers can only cancel pending bookings");
+                }
             }
 
             booking.Status = request.Status;

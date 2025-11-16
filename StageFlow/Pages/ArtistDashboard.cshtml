@@ -41,6 +41,20 @@
             </button>
         </div>
 
+        <!-- Success/Error Messages -->
+        @if (!string.IsNullOrEmpty(ViewData["SuccessMessage"] as string))
+        {
+            <div class="mb-6 p-4 bg-green-500/20 border border-green-500 rounded-lg text-green-400">
+                @ViewData["SuccessMessage"]
+            </div>
+        }
+        @if (!string.IsNullOrEmpty(ViewData["ErrorMessage"] as string))
+        {
+            <div class="mb-6 p-4 bg-red-500/20 border border-red-500 rounded-lg text-red-400">
+                @ViewData["ErrorMessage"]
+            </div>
+        }
+
         <!-- Stats Cards -->
         <div class="grid md:grid-cols-3 gap-6 mb-12">
             <div class="bg-slate-800/50 border border-slate-700 rounded-xl p-8 hover:border-amber-400/50 transition-all group">

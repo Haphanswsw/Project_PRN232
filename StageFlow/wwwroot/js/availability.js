@@ -42,8 +42,8 @@ function renderAvailabilityList() {
       (slot) => `
     <div class="flex justify-between items-center bg-slate-700/50 rounded-lg p-4 border border-slate-600 hover:border-amber-400/50 transition-all">
       <div>
-        <p class="font-semibold text-lg">${formatDate(slot.Date)}</p>
-        <p class="text-slate-400">${slot.StartTime} - ${slot.EndTime}</p>
+        <p class="font-semibold text-lg">${formatDate(slot.date)}</p>
+        <p class="text-slate-400">${slot.startTime} - ${slot.endTime}</p>
       </div>
       <button onclick="deleteSlot(${slot.id})" class="px-4 py-2 bg-red-500/20 text-red-300 rounded-lg hover:bg-red-500/40 transition-all">
         Xóa

@@ -36,18 +36,35 @@
     <div class="max-w-6xl mx-auto px-4 py-12">
         <h1 class="text-4xl font-bold mb-8">Quản lý Booking</h1>
 
+        <!-- Success/Error Messages -->
+        @if (!string.IsNullOrEmpty(ViewData["SuccessMessage"] as string))
+        {
+            <div class="mb-6 p-4 bg-green-500/20 border border-green-500 rounded-lg text-green-400">
+                @ViewData["SuccessMessage"]
+            </div>
+        }
+        @if (!string.IsNullOrEmpty(ViewData["ErrorMessage"] as string))
+        {
+            <div class="mb-6 p-4 bg-red-500/20 border border-red-500 rounded-lg text-red-400">
+                @ViewData["ErrorMessage"]
+            </div>
+        }
+
         <!-- Tabs -->
         <div class="flex gap-4 mb-8 border-b border-slate-700 overflow-x-auto">
-            <button class="tab-btn px-6 py-4 border-b-2 border-amber-400 text-amber-400 whitespace-nowrap" data-tab="pending">
+            <button class="@(Model.ActiveTab == "pending" ? "tab-btn px-6 py-4 border-b-2 border-amber-400 text-amber-400" : "tab-btn px-6 py-4 border-b-2 border-transparent text-slate-400 hover:text-slate-50") whitespace-nowrap" data-tab="pending">
                 Chờ duyệt
             </button>
-            <button class="tab-btn px-6 py-4 border-b-2 border-transparent text-slate-400 hover:text-slate-50 whitespace-nowrap" data-tab="confirmed">
+            <button class="@(Model.ActiveTab == "confirmed" ? "tab-btn px-6 py-4 border-b-2 border-amber-400 text-amber-400" : "tab-btn px-6 py-4 border-b-2 border-transparent text-slate-400 hover:text-slate-50") whitespace-nowrap" data-tab="confirmed">
                 Đã xác nhận
             </button>
-            <button class="tab-btn px-6 py-4 border-b-2 border-transparent text-slate-400 hover:text-slate-50 whitespace-nowrap" data-tab="completed">
+            <button class="@(Model.ActiveTab == "upcoming" ? "tab-btn px-6 py-4 border-b-2 border-amber-400 text-amber-400" : "tab-btn px-6 py-4 border-b-2 border-transparent text-slate-400 hover:text-slate-50") whitespace-nowrap" data-tab="upcoming">
+                Lịch diễn sắp tới
+            </button>
+            <button class="@(Model.ActiveTab == "completed" ? "tab-btn px-6 py-4 border-b-2 border-amber-400 text-amber-400" : "tab-btn px-6 py-4 border-b-2 border-transparent text-slate-400 hover:text-slate-50") whitespace-nowrap" data-tab="completed">
                 Đã hoàn thành
             </button>
-            <button class="tab-btn px-6 py-4 border-b-2 border-transparent text-slate-400 hover:text-slate-50 whitespace-nowrap" data-tab="cancelled">
+            <button class="@(Model.ActiveTab == "cancelled" ? "tab-btn px-6 py-4 border-b-2 border-amber-400 text-amber-400" : "tab-btn px-6 py-4 border-b-2 border-transparent text-slate-400 hover:text-slate-50") whitespace-nowrap" data-tab="cancelled">
                 Đã hủy
             </button>
         </div>
@@ -56,6 +73,7 @@
         <div id="bookingsList" class="space-y-4">
             @if ((@Model.ActiveTab == "pending" && !Model.PendingBookings.Any()) ||
                  (@Model.ActiveTab == "confirmed" && !Model.ConfirmedBookings.Any()) ||
+                 (@Model.ActiveTab == "upcoming" && !Model.UpcomingGigs.Any()) ||
                  (@Model.ActiveTab == "completed" && !Model.CompletedBookings.Any()) ||
                  (@Model.ActiveTab == "cancelled" && !Model.CancelledBookings.Any()))
             {
@@ -67,6 +85,7 @@
                 {
                     "pending" => Model.PendingBookings,
                     "confirmed" => Model.ConfirmedBookings,
+                    "upcoming" => Model.UpcomingGigs,
                     "completed" => Model.CompletedBookings,
                     "cancelled" => Model.CancelledBookings,
                     _ => Model.PendingBookings
@@ -110,5 +129,7 @@
             }
         </div>
     </div>
+
+    <script src="~/js/artist-bookings.js"></script>
 </body>
 </html>

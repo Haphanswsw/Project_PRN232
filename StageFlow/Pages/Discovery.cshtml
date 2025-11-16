@@ -89,9 +89,10 @@
             const genreFilter = document.getElementById('genreFilter');
             const priceFilter = document.getElementById('priceFilter');
 
-            // Set values from Model data (ensure correct matching)
-            if ('@Model.SearchTerm' !== '') {
-                searchInput.value = '@Model.SearchTerm';
+            // Set values from Model data (prevent HTML encoding)
+            const searchTerm = '@Html.Raw(Model.SearchTerm)';
+            if (searchTerm !== '') {
+                searchInput.value = searchTerm;
             }
 
             // Set genre value by iterating through options

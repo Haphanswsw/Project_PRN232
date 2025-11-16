@@ -22,6 +22,7 @@ namespace StageFlow.Pages
         public class ArtistDetailViewModel
         {
             public int Id { get; set; }
+            public int UserId { get; set; }
             public string StageName { get; set; } = string.Empty;
             public string Genres { get; set; } = string.Empty;
             public decimal PricePerHour { get; set; }
@@ -56,6 +57,9 @@ namespace StageFlow.Pages
             await LoadAvailabilitySlots(id);
             await LoadReviews(id);
 
+            // Calculate live rating from reviews (not from cached profile data)
+            await CalculateLiveRating(id);
+
             return Page();
         }
 
@@ -89,6 +93,7 @@ namespace StageFlow.Pages
                         Artist = new ArtistDetailViewModel
                         {
                             Id = artistDetail.Id,
+                            UserId = artistDetail.UserId,
                             StageName = artistDetail.StageName ?? "Unknown Artist",
                             Genres = artistDetail.Genres ?? "Various",
                             PricePerHour = artistDetail.PricePerHour,
@@ -193,11 +198,13 @@ namespace StageFlow.Pages
             }
         }
 
-        private async Task LoadReviews(int artistId)
+        private async Task LoadReviews(int artistProfileId)
         {
             try
             {
-                var apiUrl = $"http://localhost:5293/api/Reviews/artist/{artistId}";
+                // Use UserId for reviews, not ProfileId
+                var userId = Artist?.UserId ?? artistProfileId;
+                var apiUrl = $"http://localhost:5293/api/Reviews/artist/{userId}";
                 var response = await _httpClient.GetAsync(apiUrl);
 
                 if (response.IsSuccessStatusCode)
@@ -226,6 +233,64 @@ namespace StageFlow.Pages
             catch (Exception)
             {
                 Reviews = new List<ReviewViewModel>();
+            }
+        }
+
+        private async Task CalculateLiveRating(int artistProfileId)
+        {
+            try
+            {
+                Console.WriteLine($"[ARTIST_DETAIL] Calculating live rating for artist profile ID: {artistProfileId}");
+
+                // If we already loaded reviews, use them directly
+                if (Reviews.Any())
+                {
+                    var totalRating = Reviews.Sum(r => r.Rating);
+                    Artist.RatingAvg = Math.Round(totalRating / Reviews.Count, 2);
+                    Console.WriteLine($"[ARTIST_DETAIL] Calculated rating from loaded reviews: {Artist.RatingAvg}");
+                }
+                else
+                {
+                    // Otherwise, fetch reviews specifically for rating calculation
+                    var userId = Artist?.UserId ?? artistProfileId;
+                    var apiUrl = $"http://localhost:5293/api/Reviews/artist/{userId}";
+                    var response = await _httpClient.GetAsync(apiUrl);
+
+                    if (response.IsSuccessStatusCode)
+                    {
+                        var jsonResponse = await response.Content.ReadAsStringAsync();
+                        var reviews = JsonSerializer.Deserialize<List<dynamic>>(jsonResponse,
+                            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+                        if (reviews != null && reviews.Count > 0)
+                        {
+                            var totalRating = reviews.Sum(r =>
+                            {
+                                JsonElement jElement = (JsonElement)r;
+                                var obj = JsonSerializer.Deserialize<Dictionary<string, object>>(jElement.ToString());
+                                return decimal.Parse(obj["rating"].ToString());
+                            });
+
+                            Artist.RatingAvg = Math.Round(totalRating / reviews.Count, 2);
+                            Console.WriteLine($"[ARTIST_DETAIL] Calculated rating from API: {Artist.RatingAvg}");
+                        }
+                        else
+                        {
+                            Artist.RatingAvg = 0;
+                            Console.WriteLine($"[ARTIST_DETAIL] No reviews found for artist {userId}");
+                        }
+                    }
+                    else
+                    {
+                        Artist.RatingAvg = 0;
+                        Console.WriteLine($"[ARTIST_DETAIL] API call failed: {response.StatusCode}");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[ARTIST_DETAIL] Error calculating live rating: {ex.Message}");
+                Artist.RatingAvg = 0;
             }
         }
 

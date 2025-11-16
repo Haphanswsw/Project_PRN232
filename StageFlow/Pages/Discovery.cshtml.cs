@@ -26,6 +26,7 @@ namespace StageFlow.Pages
         public class ArtistViewModel
         {
             public int Id { get; set; }
+            public int UserId { get; set; }
             public string StageName { get; set; } = string.Empty;
             public string Genres { get; set; } = string.Empty;
             public string PricePerHour { get; set; } = string.Empty;
@@ -43,6 +44,9 @@ namespace StageFlow.Pages
             // to browse artists. Only booking pages need authentication
 
             await LoadArtistsFromApi();
+
+            // Calculate live ratings from reviews for all artists
+            await CalculateLiveRatingsForAllArtists();
 
             return Page();
         }
@@ -73,6 +77,7 @@ namespace StageFlow.Pages
                             return new ArtistViewModel
                             {
                                 Id = p.Id,
+                                UserId = p.UserId, // Store UserId for rating calculations
                                 StageName = p.StageName ?? "Unknown Artist",
                                 Genres = p.Genres ?? "Various",
                                 PricePerHour = p.PricePerHour.ToString("N0").Replace(",", "."), // Format as 500.000
@@ -134,6 +139,91 @@ namespace StageFlow.Pages
         {
             public int Id { get; set; }
             public string AvatarUrl { get; set; } = string.Empty;
+        }
+
+        private async Task CalculateLiveRatingsForAllArtists()
+        {
+            try
+            {
+                Console.WriteLine($"[DISCOVERY] Calculating live ratings for {Artists.Count} artists");
+
+                // Process artists in parallel to improve performance
+                var ratingTasks = Artists.Select(async artist =>
+                {
+                    try
+                    {
+                        var rating = await CalculateRatingForArtist(artist);
+                        return (Artist: artist, Rating: rating);
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"[DISCOVERY] Error calculating rating for artist {artist.Id}: {ex.Message}");
+                        return (Artist: artist, Rating: "0.0");
+                    }
+                });
+
+                var results = await Task.WhenAll(ratingTasks);
+
+                foreach (var (artist, rating) in results)
+                {
+                    artist.RatingAvg = rating;
+                    Console.WriteLine($"[DISCOVERY] Artist {artist.StageName} (ID: {artist.Id}): Rating = {rating}");
+                }
+
+                Console.WriteLine($"[DISCOVERY] Finished calculating ratings for all artists");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[DISCOVERY] Error in CalculateLiveRatingsForAllArtists: {ex.Message}");
+                // Keep existing ratings if error occurs
+            }
+        }
+
+        private async Task<string> CalculateRatingForArtist(ArtistViewModel artist)
+        {
+            try
+            {
+                if (artist.UserId == 0)
+                {
+                    Console.WriteLine($"[DISCOVERY] No user ID for artist {artist.Id}");
+                    return "0.0";
+                }
+
+                // Fetch reviews for this artist user
+                var apiUrl = $"http://localhost:5293/api/Reviews/artist/{artist.UserId}";
+                var response = await _httpClient.GetAsync(apiUrl);
+
+                if (response.IsSuccessStatusCode)
+                {
+                    var jsonResponse = await response.Content.ReadAsStringAsync();
+                    var reviews = JsonSerializer.Deserialize<List<dynamic>>(jsonResponse,
+                        new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+                    if (reviews != null && reviews.Count > 0)
+                    {
+                        var totalRating = reviews.Sum(r =>
+                        {
+                            JsonElement jElement = (JsonElement)r;
+                            var obj = JsonSerializer.Deserialize<Dictionary<string, object>>(jElement.ToString());
+                            return decimal.Parse(obj["rating"].ToString());
+                        });
+
+                        var avgRating = Math.Round(totalRating / reviews.Count, 1);
+                        return avgRating.ToString("0.0");
+                    }
+                }
+                else
+                {
+                    Console.WriteLine($"[DISCOVERY] Reviews API failed for artist {artist.UserId}: {response.StatusCode}");
+                }
+
+                return "0.0";
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[DISCOVERY] Error calculating rating for artist {artist.Id}: {ex.Message}");
+                return "0.0";
+            }
         }
 
         private bool ApplyPriceFilter(ArtistViewModel artist, string priceFilter)

@@ -8,6 +8,13 @@ using StageFlow.Models;
 
 namespace StageFlow.Pages
 {
+    public class ReviewRequest
+    {
+        public int BookingId { get; set; }
+        public int Rating { get; set; }
+        public string Comment { get; set; } = string.Empty;
+    }
+
     public class MyBookingsModel : PageModel
     {
         private readonly HttpClient _httpClient;
@@ -33,11 +40,11 @@ namespace StageFlow.Pages
             public string Status { get; set; } = string.Empty;
             public decimal Price { get; set; }
             public DateTime CreatedAt { get; set; }
+            public bool HasReview { get; set; }
         }
 
         public async Task<IActionResult> OnGet()
         {
-            // Check authentication using session (consistent with other pages)
             var userJson = HttpContext.Session.GetString("user");
             if (string.IsNullOrEmpty(userJson))
             {
@@ -45,11 +52,8 @@ namespace StageFlow.Pages
             }
 
             CurrentUser = JsonSerializer.Deserialize<User>(userJson);
-
-            // Load bookings for this user
             await LoadUserBookings();
 
-            // Check for success/error messages from booking creation
             var successMessage = TempData["SuccessMessage"] as string;
             if (!string.IsNullOrEmpty(successMessage))
             {
@@ -63,23 +67,18 @@ namespace StageFlow.Pages
         {
             try
             {
-                // Get JWT token from cookie for API authentication
                 var token = Request.Cookies["auth_token"];
                 if (string.IsNullOrEmpty(token))
                 {
-                    // No JWT token, bookings will be empty
                     UserBookings = new List<BookingViewModel>();
                     return;
                 }
 
-                var apiUrl = "http://localhost:5293/api/Bookings/my-bookings";
-
-                // Clear existing headers and add authorization
                 _httpClient.DefaultRequestHeaders.Clear();
                 _httpClient.DefaultRequestHeaders.Authorization =
                     new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
 
-                var response = await _httpClient.GetAsync(apiUrl);
+                var response = await _httpClient.GetAsync("http://localhost:5293/api/Bookings/my-bookings");
 
                 if (response.IsSuccessStatusCode)
                 {
@@ -91,7 +90,6 @@ namespace StageFlow.Pages
                     {
                         UserBookings = bookingData.Select(b =>
                         {
-                            // Get value from dynamic object
                             string artistName = b.GetProperty("artistName")?.GetString() ?? "Unknown Artist";
 
                             return new BookingViewModel
@@ -106,10 +104,12 @@ namespace StageFlow.Pages
                                 Price = b.GetProperty("price").GetDecimal(),
                                 CreatedAt = b.GetProperty("createdAt").GetDateTime(),
                                 ArtistName = artistName,
-                                // For now assume artist name is the stage name too
-                                StageName = artistName
+                                StageName = artistName,
+                                HasReview = false
                             };
                         }).ToList();
+
+                        await CheckReviewsForBookings(token);
                     }
                 }
                 else
@@ -123,25 +123,140 @@ namespace StageFlow.Pages
             }
         }
 
+        private async Task CheckReviewsForBookings(string token)
+        {
+            try
+            {
+                _httpClient.DefaultRequestHeaders.Clear();
+                _httpClient.DefaultRequestHeaders.Authorization =
+                    new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+                var reviewsResponse = await _httpClient.GetAsync("http://localhost:5293/api/Reviews/my-reviews");
+
+                if (reviewsResponse.IsSuccessStatusCode)
+                {
+                    var reviewsJson = await reviewsResponse.Content.ReadAsStringAsync();
+                    var reviewsData = JsonSerializer.Deserialize<List<dynamic>>(reviewsJson,
+                        new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+                    if (reviewsData != null)
+                    {
+                        var reviewedBookingIds = new HashSet<int>();
+                        foreach (var r in reviewsData)
+                        {
+                            JsonElement bookingIdProp;
+                            if (r.TryGetProperty("bookingId", out bookingIdProp))
+                            {
+                                reviewedBookingIds.Add(bookingIdProp.GetInt32());
+                            }
+                        }
+
+                        foreach (var booking in UserBookings.Where(b => reviewedBookingIds.Contains(b.Id)))
+                        {
+                            booking.HasReview = true;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error checking reviews: {ex.Message}");
+            }
+        }
+
+        public async Task<IActionResult> OnPostCompleteBooking(int bookingId)
+        {
+            try
+            {
+                var token = Request.Cookies["auth_token"];
+                if (string.IsNullOrEmpty(token))
+                {
+                    TempData["ErrorMessage"] = "Vui lòng đăng nhập lại.";
+                    return RedirectToPage();
+                }
+
+                _httpClient.DefaultRequestHeaders.Clear();
+                _httpClient.DefaultRequestHeaders.Authorization =
+                    new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+                var response = await _httpClient.PutAsJsonAsync($"http://localhost:5293/api/Bookings/{bookingId}/status",
+                    new { Status = "Completed" });
+
+                if (response.IsSuccessStatusCode)
+                {
+                    TempData["SuccessMessage"] = "Booking đã được đánh dấu hoàn thành! Bạn có thể đánh giá nghệ sĩ bây giờ.";
+                }
+                else
+                {
+                    TempData["ErrorMessage"] = "Có lỗi xảy ra khi hoàn thành booking.";
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error completing booking {bookingId}: {ex.Message}");
+                TempData["ErrorMessage"] = "Có lỗi kết nối.";
+            }
+
+            return RedirectToPage();
+        }
+
+        public async Task<IActionResult> OnPostSubmitReview(int bookingId, int rating, string comment)
+        {
+            try
+            {
+                var token = Request.Cookies["auth_token"];
+                if (string.IsNullOrEmpty(token))
+                {
+                    TempData["ErrorMessage"] = "Vui lòng đăng nhập lại.";
+                    return RedirectToPage();
+                }
+
+                _httpClient.DefaultRequestHeaders.Clear();
+                _httpClient.DefaultRequestHeaders.Authorization =
+                    new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+                var reviewRequest = new ReviewRequest
+                {
+                    BookingId = bookingId,
+                    Rating = rating,
+                    Comment = comment ?? ""
+                };
+
+                var response = await _httpClient.PostAsJsonAsync("http://localhost:5293/api/Reviews/create", reviewRequest);
+
+                if (response.IsSuccessStatusCode)
+                {
+                    TempData["SuccessMessage"] = "Đánh giá của bạn đã được gửi thành công!";
+                }
+                else
+                {
+                    TempData["ErrorMessage"] = "Có lỗi xảy ra khi lưu đánh giá.";
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error submitting review {bookingId}: {ex.Message}");
+                TempData["ErrorMessage"] = "Có lỗi kết nối.";
+            }
+
+            return RedirectToPage();
+        }
+
         public IActionResult OnPostLogout()
         {
-            // Clear all session data
             HttpContext.Session.Clear();
 
-            // Clear JWT cookie - must match exact cookie name used in login
             Response.Cookies.Append("auth_token", "", new CookieOptions
             {
-                Expires = DateTimeOffset.Now.AddDays(-1), // Expire immediately
+                Expires = DateTimeOffset.Now.AddDays(-1),
                 HttpOnly = true,
-                Secure = false, // Set to true in production (HTTPS)
+                Secure = false,
                 SameSite = SameSiteMode.Strict,
                 Path = "/"
             });
 
-            // Also try deleting via Delete method as backup
             Response.Cookies.Delete("auth_token");
 
-            // Redirect to login
             return RedirectToPage("/Login");
         }
     }
