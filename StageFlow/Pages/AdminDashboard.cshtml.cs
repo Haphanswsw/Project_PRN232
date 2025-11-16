@@ -63,6 +63,28 @@ namespace StageFlow.Pages
             return Page();
         }
 
+        public IActionResult OnPostLogout()
+        {
+            // Clear all session data
+            HttpContext.Session.Clear();
+
+            // Clear JWT cookie - must match exact cookie name used in login
+            Response.Cookies.Append("auth_token", "", new CookieOptions
+            {
+                Expires = DateTimeOffset.Now.AddDays(-1), // Expire immediately
+                HttpOnly = true,
+                Secure = false, // Set to true in production (HTTPS)
+                SameSite = SameSiteMode.Strict,
+                Path = "/"
+            });
+
+            // Also try deleting via Delete method as backup
+            Response.Cookies.Delete("auth_token");
+
+            // Redirect to login
+            return RedirectToPage("/Login");
+        }
+
         private void LoadDashboardData()
         {
             // Mock users data

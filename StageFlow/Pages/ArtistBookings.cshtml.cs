@@ -1,10 +1,13 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using StageFlow.Models;
+using System.Text.Json;
 
 namespace StageFlow.Pages
 {
     public class ArtistBookingsModel : PageModel
     {
+        public User? CurrentUser { get; set; }
         public List<BookingDetails> AllBookings { get; set; } = new();
         public List<BookingDetails> PendingBookings { get; set; } = new();
         public List<BookingDetails> ConfirmedBookings { get; set; } = new();
@@ -25,6 +28,19 @@ namespace StageFlow.Pages
 
         public IActionResult OnGet(string tab = "pending")
         {
+            // Check authentication and role - Artists only
+            var userJson = HttpContext.Session.GetString("user");
+            if (string.IsNullOrEmpty(userJson))
+            {
+                return RedirectToPage("/Login");
+            }
+
+            CurrentUser = JsonSerializer.Deserialize<User>(userJson);
+            if (CurrentUser?.Role != "artist")
+            {
+                return RedirectToPage("/Login");
+            }
+
             ActiveTab = tab;
             LoadBookings();
             return Page();
@@ -46,6 +62,28 @@ namespace StageFlow.Pages
         {
             // Handle cancel logic
             return RedirectToPage();
+        }
+
+        public IActionResult OnPostLogout()
+        {
+            // Clear all session data
+            HttpContext.Session.Clear();
+
+            // Clear JWT cookie - MATCH EXACT OPTIONS WITH LOGIN
+            var expireOptions = new CookieOptions
+            {
+                Expires = DateTimeOffset.Now.AddDays(-1), // Expire immediately
+                HttpOnly = true,
+                Secure = false, // Set to true in production (HTTPS)
+                SameSite = SameSiteMode.Strict,
+                Path = "/"
+            };
+
+            Response.Cookies.Append("auth_token", "", expireOptions);
+            Response.Cookies.Delete("auth_token");
+
+            // Redirect to login
+            return RedirectToPage("/Login");
         }
 
         private void LoadBookings()

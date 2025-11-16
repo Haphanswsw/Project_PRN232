@@ -25,7 +25,9 @@
             </div>
             <div class="flex items-center gap-4">
                 <a href="/Discovery" class="text-slate-400 hover:text-slate-50 transition-colors">Khám phá</a>
-                <a href="/" class="text-slate-400 hover:text-slate-50 transition-colors">Đăng xuất</a>
+                <form method="post" asp-page-handler="Logout" class="inline">
+                    <button type="submit" class="text-slate-400 hover:text-slate-50 transition-colors bg-transparent border-none cursor-pointer">Đăng xuất</button>
+                </form>
             </div>
         </div>
     </nav>
@@ -84,4 +86,3 @@
     <script src="~/js/my-bookings.js"></script>
 </body>
 </html>
-

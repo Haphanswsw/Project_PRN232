@@ -23,7 +23,9 @@
                 </div>
                 <span class="font-bold text-xl hidden sm:inline">StageFlow Admin</span>
             </div>
-            <a href="/" class="text-slate-400 hover:text-slate-50 transition-colors">Đăng xuất</a>
+            <form method="post" asp-page-handler="Logout" class="inline">
+                <button type="submit" class="text-slate-400 hover:text-slate-50 transition-colors bg-transparent border-none cursor-pointer">Đăng xuất</button>
+            </form>
         </div>
     </nav>
 

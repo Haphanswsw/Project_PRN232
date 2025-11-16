@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 
 namespace StageFlow.Pages
@@ -16,8 +17,11 @@ namespace StageFlow.Pages
             public string AvatarUrl { get; set; } = string.Empty;
         }
 
-        public void OnGet()
+        public IActionResult OnGet()
         {
+            // Note: Discovery page should be accessible to all, including anonymous users
+            // to browse artists. Only booking/booking pages need authentication
+
             // Mock data - in real app, this would come from database/API
             Artists = new List<ArtistViewModel>
             {
@@ -28,6 +32,32 @@ namespace StageFlow.Pages
                 new() { Id = 5, StageName = "Band Rock N Roll", Genres = "Rock, Metal", PricePerHour = "1.500.000", RatingAvg = "4.6", AvatarUrl = "https://via.placeholder.com/300x300/fbbf24/000000?text=Rock+Band" },
                 new() { Id = 6, StageName = "Ca sĩ Hương", Genres = "Ballad, Pop", PricePerHour = "600.000", RatingAvg = "4.9", AvatarUrl = "https://via.placeholder.com/300x300/f59e0b/000000?text=Singer+Huong" }
             };
+
+            return Page();
+        }
+
+        public IActionResult OnPostLogout()
+        {
+            // Clear all session data
+            HttpContext.Session.Clear();
+
+            // Clear JWT cookie - MATCH EXACT OPTIONS WITH LOGIN
+            var expireOptions = new CookieOptions
+            {
+                Expires = DateTimeOffset.Now.AddDays(-1), // Expire immediately
+                HttpOnly = true,
+                Secure = false, // Set to true in production (HTTPS)
+                SameSite = SameSiteMode.Strict,
+                Path = "/"
+            };
+
+            Response.Cookies.Append("auth_token", "", expireOptions);
+
+            // Also try deleting via Delete method as backup
+            Response.Cookies.Delete("auth_token");
+
+            // Redirect to login
+            return RedirectToPage("/Login");
         }
     }
 }

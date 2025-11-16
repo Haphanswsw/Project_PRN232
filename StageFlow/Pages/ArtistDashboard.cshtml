@@ -26,7 +26,9 @@
             <div class="flex items-center gap-4">
                 <a href="/Availability" class="text-slate-400 hover:text-slate-50 transition-colors">Quản lý lịch</a>
                 <a href="/ArtistBookings" class="text-slate-400 hover:text-slate-50 transition-colors">Booking</a>
-                <a href="/" class="text-slate-400 hover:text-slate-50 transition-colors">Đăng xuất</a>
+                <form method="post" asp-page-handler="Logout" class="inline">
+                    <button type="submit" class="text-slate-400 hover:text-slate-50 transition-colors bg-transparent border-none cursor-pointer">Đăng xuất</button>
+                </form>
             </div>
         </div>
     </nav>
