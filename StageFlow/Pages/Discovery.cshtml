@@ -81,5 +81,81 @@
             }
         </div>
     </div>
+
+    <script>
+        // Set initial values for filters from server-side data
+        document.addEventListener('DOMContentLoaded', function() {
+            const searchInput = document.getElementById('searchInput');
+            const genreFilter = document.getElementById('genreFilter');
+            const priceFilter = document.getElementById('priceFilter');
+
+            // Set values from Model data (ensure correct matching)
+            if ('@Model.SearchTerm' !== '') {
+                searchInput.value = '@Model.SearchTerm';
+            }
+
+            // Set genre value by iterating through options
+            for (let option of genreFilter.options) {
+                if (option.value === '@Model.SelectedGenre') {
+                    option.selected = true;
+                    break;
+                }
+            }
+
+            // Set price value by iterating through options
+            for (let option of priceFilter.options) {
+                if (option.value === '@Model.SelectedPrice') {
+                    option.selected = true;
+                    break;
+                }
+            }
+
+            // Add event listeners with better handling
+            searchInput.addEventListener('keyup', function(e) {
+                if (e.key === 'Enter') {
+                    applyFilters();
+                }
+            });
+
+            genreFilter.addEventListener('change', function() {
+                console.log('Genre changed to:', this.value);
+                applyFilters();
+            });
+
+            priceFilter.addEventListener('change', function() {
+                console.log('Price changed to:', this.value);
+                applyFilters();
+            });
+
+            function applyFilters() {
+                const search = searchInput.value.trim();
+                const genre = genreFilter.value;
+                const price = priceFilter.value;
+
+                console.log('Applying filters:', { search, genre, price });
+
+                // Build URL with query parameters
+                let url = '/Discovery';
+                const params = [];
+                if (search) params.push('search=' + encodeURIComponent(search));
+                if (genre && genre !== 'Tất cả thể loại') params.push('genre=' + encodeURIComponent(genre));
+                if (price && price !== 'Giá: Tất cả') params.push('price=' + encodeURIComponent(price));
+
+                if (params.length > 0) {
+                    url += '?' + params.join('&');
+                }
+
+                console.log('Navigating to:', url);
+                window.location.href = url;
+            }
+
+            // Log initial state for debugging
+            console.log('Initial filter values:', {
+                searchTerm: '@Model.SearchTerm',
+                selectedGenre: '@Model.SelectedGenre',
+                selectedPrice: '@Model.SelectedPrice'
+            });
+        });
+    </script>
 </body>
 </html>

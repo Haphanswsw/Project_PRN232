@@ -24,13 +24,40 @@ namespace PRN_API.Controllers
 
         // GET: api/ArtistProfiles
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<ArtistProfile>>> GetArtistProfiles()
+        [AllowAnonymous]
+        public async Task<ActionResult<IEnumerable<object>>> GetArtistProfiles()
         {
-            return await _context.ArtistProfiles.ToListAsync();
+            var artistProfiles = await (from ap in _context.ArtistProfiles
+                                        from u in _context.Users.Where(x => x.Id == ap.UserId).DefaultIfEmpty()
+                                        select new {
+                                            ap.Id,
+                                            ap.UserId,
+                                            ap.StageName,
+                                            ap.Genres,
+                                            ap.PricePerHour,
+                                            ap.Location,
+                                            ap.RatingAvg,
+                                            ap.ExperienceYears,
+                                            ap.SocialLinks,
+                                            User = u != null ? new {
+                                                u.Id,
+                                                u.AvatarUrl
+                                            } : null
+                                        })
+                                        .ToListAsync();
+
+            // Debug API side
+            foreach (var ap in artistProfiles)
+            {
+                Console.WriteLine($"API: Artist {ap.StageName} (id={ap.Id}, user_id={ap.UserId}): User.AvatarUrl='{ap.User?.AvatarUrl}'");
+            }
+
+            return artistProfiles;
         }
 
         // GET: api/ArtistProfiles/5
         [HttpGet("{id}")]
+        [AllowAnonymous]
         public async Task<ActionResult<ArtistProfile>> GetArtistProfile(int id)
         {
             var artistProfile = await _context.ArtistProfiles.FindAsync(id);

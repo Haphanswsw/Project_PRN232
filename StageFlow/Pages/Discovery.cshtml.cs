@@ -1,11 +1,27 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using System.Net.Http;
+using System.Text.Json;
+using System.Threading.Tasks;
 
 namespace StageFlow.Pages
 {
     public class DiscoveryModel : PageModel
     {
+        private readonly HttpClient _httpClient;
+
         public List<ArtistViewModel> Artists { get; set; } = new();
+
+        public string ErrorMessage { get; set; } = string.Empty;
+
+        public string SearchTerm { get; set; } = string.Empty;
+        public string SelectedGenre { get; set; } = string.Empty;
+        public string SelectedPrice { get; set; } = string.Empty;
+
+        public DiscoveryModel(HttpClient httpClient)
+        {
+            _httpClient = httpClient;
+        }
 
         public class ArtistViewModel
         {
@@ -17,23 +33,128 @@ namespace StageFlow.Pages
             public string AvatarUrl { get; set; } = string.Empty;
         }
 
-        public IActionResult OnGet()
+        public async Task<IActionResult> OnGet(string search = null, string genre = null, string price = null)
         {
-            // Note: Discovery page should be accessible to all, including anonymous users
-            // to browse artists. Only booking/booking pages need authentication
+            SearchTerm = search ?? string.Empty;
+            SelectedGenre = genre ?? string.Empty;
+            SelectedPrice = price ?? string.Empty;
 
-            // Mock data - in real app, this would come from database/API
-            Artists = new List<ArtistViewModel>
-            {
-                new() { Id = 1, StageName = "Nhạc sĩ Vàng", Genres = "Pop, Ballad", PricePerHour = "500.000", RatingAvg = "4.9", AvatarUrl = "https://via.placeholder.com/300x300/fbbf24/000000?text=Artist+1" },
-                new() { Id = 2, StageName = "DJ Thảo", Genres = "Electronic, Hip Hop", PricePerHour = "1.000.000", RatingAvg = "4.8", AvatarUrl = "https://via.placeholder.com/300x300/f59e0b/000000?text=DJ+Thao" },
-                new() { Id = 3, StageName = "Ca sĩ Minh", Genres = "Rock, Alternative", PricePerHour = "700.000", RatingAvg = "4.7", AvatarUrl = "https://via.placeholder.com/300x300/fbbf24/000000?text=Singer+Minh" },
-                new() { Id = 4, StageName = "Pianist Linh", Genres = "Classical, Jazz", PricePerHour = "800.000", RatingAvg = "5.0", AvatarUrl = "https://via.placeholder.com/300x300/f59e0b/000000?text=Pianist" },
-                new() { Id = 5, StageName = "Band Rock N Roll", Genres = "Rock, Metal", PricePerHour = "1.500.000", RatingAvg = "4.6", AvatarUrl = "https://via.placeholder.com/300x300/fbbf24/000000?text=Rock+Band" },
-                new() { Id = 6, StageName = "Ca sĩ Hương", Genres = "Ballad, Pop", PricePerHour = "600.000", RatingAvg = "4.9", AvatarUrl = "https://via.placeholder.com/300x300/f59e0b/000000?text=Singer+Huong" }
-            };
+            // Note: Discovery page should be accessible to all, including anonymous users
+            // to browse artists. Only booking pages need authentication
+
+            await LoadArtistsFromApi();
 
             return Page();
+        }
+
+        private async Task LoadArtistsFromApi()
+        {
+            try
+            {
+                var apiUrl = "http://localhost:5293/api/ArtistProfiles";
+                var response = await _httpClient.GetAsync(apiUrl);
+
+                if (response.IsSuccessStatusCode)
+                {
+                    var jsonResponse = await response.Content.ReadAsStringAsync();
+
+                    // Deserialize the API response to ArtistProfile objects
+                    var artistProfiles = JsonSerializer.Deserialize<List<ArtistProfileViewModel>>(jsonResponse,
+                        new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+                    if (artistProfiles != null)
+                    {
+                        // Map to ArtistViewModel for UI
+                        var mappedArtists = artistProfiles.Select(p => {
+                            // Debug lại
+                            var userId = p.User?.Id;
+                            var userAvatar = p.User?.AvatarUrl;
+                            Console.WriteLine($"Artist {p.StageName} (user_id={p.UserId}): User.Id={userId}, User.AvatarUrl='{userAvatar}'");
+                            return new ArtistViewModel
+                            {
+                                Id = p.Id,
+                                StageName = p.StageName ?? "Unknown Artist",
+                                Genres = p.Genres ?? "Various",
+                                PricePerHour = p.PricePerHour.ToString("N0").Replace(",", "."), // Format as 500.000
+                                RatingAvg = p.RatingAvg?.ToString("0.0") ?? "0.0",
+                                AvatarUrl = p.User?.AvatarUrl ?? "https://img.freepik.com/premium-vector/vector-illustration-singer-avatar_558677-930.jpg"
+                            };
+                        });
+
+                        // Apply client-side filtering if filters are provided
+                        if (!string.IsNullOrEmpty(SearchTerm))
+                        {
+                            mappedArtists = mappedArtists.Where(a =>
+                                a.StageName.Contains(SearchTerm, StringComparison.OrdinalIgnoreCase) ||
+                                (!string.IsNullOrEmpty(a.Genres) && a.Genres.Contains(SearchTerm, StringComparison.OrdinalIgnoreCase)));
+                        }
+
+                        if (!string.IsNullOrEmpty(SelectedGenre) && SelectedGenre != "Tất cả thể loại")
+                        {
+                            mappedArtists = mappedArtists.Where(a =>
+                                !string.IsNullOrEmpty(a.Genres) && a.Genres.Contains(SelectedGenre));
+                        }
+
+                        if (!string.IsNullOrEmpty(SelectedPrice) && SelectedPrice != "Giá: Tất cả")
+                        {
+                            mappedArtists = mappedArtists.Where(a => ApplyPriceFilter(a, SelectedPrice));
+                        }
+
+                        Artists = mappedArtists.ToList();
+                    }
+                }
+                else
+                {
+                    // Fallback to empty list, log error but don't show to user
+                    Artists = new List<ArtistViewModel>();
+                    ErrorMessage = "Không thể tải danh sách nghệ sĩ từ server.";
+                }
+            }
+            catch (Exception)
+            {
+                // Fallback to empty list on any error
+                Artists = new List<ArtistViewModel>();
+                ErrorMessage = "Lỗi kết nối server. Vui lòng thử lại sau.";
+            }
+        }
+
+        // API response model matching ArtistProfile structure
+        private class ArtistProfileViewModel
+        {
+            public int Id { get; set; }
+            public int UserId { get; set; }
+            public string StageName { get; set; } = string.Empty;
+            public string Genres { get; set; } = string.Empty;
+            public decimal PricePerHour { get; set; }
+            public decimal? RatingAvg { get; set; }
+            public UserViewModel User { get; set; }
+        }
+
+        private class UserViewModel
+        {
+            public int Id { get; set; }
+            public string AvatarUrl { get; set; } = string.Empty;
+        }
+
+        private bool ApplyPriceFilter(ArtistViewModel artist, string priceFilter)
+        {
+            // Parse the price from PricePerHour (format: "500.000" -> 500000)
+            if (!decimal.TryParse(artist.PricePerHour.Replace(".", "").Replace(",", ""), out decimal price))
+            {
+                return false;
+            }
+
+            switch (priceFilter)
+            {
+                case "Dưới 500K":
+                    return price < 500000;
+                case "500K - 1M":
+                    return price >= 500000 && price <= 1000000;
+                case "Trên 1M":
+                    return price > 1000000;
+                default:
+                    return true;
+            }
         }
 
         public IActionResult OnPostLogout()
