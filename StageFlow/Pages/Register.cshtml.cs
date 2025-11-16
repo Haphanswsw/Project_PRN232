@@ -1,10 +1,17 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using StageFlow.Models;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Tasks;
 
 namespace StageFlow.Pages
 {
     public class RegisterModel : PageModel
     {
+        private readonly HttpClient _httpClient;
+
         [BindProperty]
         public string FullName { get; set; } = string.Empty;
 
@@ -22,38 +29,86 @@ namespace StageFlow.Pages
 
         public string ErrorMessage { get; set; } = string.Empty;
 
+        public RegisterModel(HttpClient httpClient)
+        {
+            _httpClient = httpClient;
+        }
+
         public void OnGet()
         {
         }
 
-        public IActionResult OnPost()
+        public async Task<IActionResult> OnPost()
         {
-            // Mock registration for now - in real app, this would call the API
             if (string.IsNullOrEmpty(FullName) || string.IsNullOrEmpty(Email) || string.IsNullOrEmpty(Password) || string.IsNullOrEmpty(Role))
             {
                 ErrorMessage = "Please fill in all required fields.";
                 return Page();
             }
 
-            var user = new
+            var registerRequest = new
             {
-                Id = new Random().Next(1000, 9999),
-                Email,
-                Name = FullName,
-                Phone,
-                Role
+                Email = Email,
+                FullName = FullName,
+                Phone = Phone,
+                Password = Password,
+                Role = Role
             };
 
-            // Store user in session instead of localStorage
-            HttpContext.Session.SetString("user", System.Text.Json.JsonSerializer.Serialize(user));
+            string json = JsonSerializer.Serialize(registerRequest);
+            var content = new StringContent(json, Encoding.UTF8, "application/json");
 
-            if (Role == "artist")
+            try
             {
-                return RedirectToPage("/ArtistDashboard");
+                var response = await _httpClient.PostAsync("http://localhost:5293/api/users/register", content);
+
+                if (response.IsSuccessStatusCode)
+                {
+                    var responseBody = await response.Content.ReadAsStringAsync();
+                    var authResponse = JsonSerializer.Deserialize<AuthResponse>(responseBody, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+                    if (authResponse?.Success == true)
+                    {
+                        // Store token in cookie
+                        Response.Cookies.Append("auth_token", authResponse.Token, new CookieOptions
+                        {
+                            HttpOnly = true,
+                            Expires = DateTime.Now.AddHours(1)
+                        });
+
+                        // Store user in session
+                        HttpContext.Session.SetString("user", JsonSerializer.Serialize(authResponse.User));
+
+                        // Redirect based on role
+                        if (authResponse.User?.Role == "artist")
+                        {
+                            return RedirectToPage("/ArtistDashboard");
+                        }
+                        else if (authResponse.User?.Role == "admin")
+                        {
+                            return RedirectToPage("/AdminDashboard");
+                        }
+                        else
+                        {
+                            return RedirectToPage("/Discovery");
+                        }
+                    }
+                    else
+                    {
+                        ErrorMessage = authResponse?.Message ?? "Registration failed.";
+                        return Page();
+                    }
+                }
+                else
+                {
+                    ErrorMessage = "Registration failed. Please try again.";
+                    return Page();
+                }
             }
-            else
+            catch (Exception)
             {
-                return RedirectToPage("/Discovery");
+                ErrorMessage = "An error occurred while connecting to the server. Please try again.";
+                return Page();
             }
         }
     }

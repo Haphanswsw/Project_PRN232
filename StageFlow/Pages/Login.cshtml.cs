@@ -1,10 +1,17 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using StageFlow.Models;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json;
+using System.Threading.Tasks;
 
 namespace StageFlow.Pages
 {
     public class LoginModel : PageModel
     {
+        private readonly HttpClient _httpClient;
+
         [BindProperty]
         public string Email { get; set; } = string.Empty;
 
@@ -13,32 +20,83 @@ namespace StageFlow.Pages
 
         public string ErrorMessage { get; set; } = string.Empty;
 
+        public LoginModel(HttpClient httpClient)
+        {
+            _httpClient = httpClient;
+        }
+
         public void OnGet()
         {
         }
 
-        public IActionResult OnPost()
+        public async Task<IActionResult> OnPost()
         {
-            // Mock authentication for now - in real app, this would call the API
             if (string.IsNullOrEmpty(Email) || string.IsNullOrEmpty(Password))
             {
                 ErrorMessage = "Please enter email and password.";
                 return Page();
             }
 
-            var role = Email.Contains("artist") ? "artist" : "customer";
-            var user = new { Id = 1, Email, Name = "User Demo", Role = role };
-
-            // Store user in session instead of localStorage
-            HttpContext.Session.SetString("user", System.Text.Json.JsonSerializer.Serialize(user));
-
-            if (role == "artist")
+            var loginRequest = new
             {
-                return RedirectToPage("/ArtistDashboard");
+                Email = Email,
+                Password = Password
+            };
+
+            string json = JsonSerializer.Serialize(loginRequest);
+            var content = new StringContent(json, Encoding.UTF8, "application/json");
+
+            try
+            {
+                var response = await _httpClient.PostAsync("http://localhost:5293/api/users/login", content);
+
+                if (response.IsSuccessStatusCode)
+                {
+                    var responseBody = await response.Content.ReadAsStringAsync();
+                    var authResponse = JsonSerializer.Deserialize<AuthResponse>(responseBody, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+                    if (authResponse?.Success == true)
+                    {
+                        // Store token in cookie
+                        Response.Cookies.Append("auth_token", authResponse.Token, new CookieOptions
+                        {
+                            HttpOnly = true,
+                            Expires = DateTime.Now.AddHours(1) // Match token expiry
+                        });
+
+                        // Store user in session
+                        HttpContext.Session.SetString("user", JsonSerializer.Serialize(authResponse.User));
+
+                        // Redirect based on role
+                        if (authResponse.User?.Role == "artist")
+                        {
+                            return RedirectToPage("/ArtistDashboard");
+                        }
+                        else if (authResponse.User?.Role == "admin")
+                        {
+                            return RedirectToPage("/AdminDashboard");
+                        }
+                        else
+                        {
+                            return RedirectToPage("/Discovery");
+                        }
+                    }
+                    else
+                    {
+                        ErrorMessage = authResponse?.Message ?? "Login failed.";
+                        return Page();
+                    }
+                }
+                else
+                {
+                    ErrorMessage = "Invalid email or password.";
+                    return Page();
+                }
             }
-            else
+            catch (Exception)
             {
-                return RedirectToPage("/Discovery");
+                ErrorMessage = "An error occurred while connecting to the server. Please try again.";
+                return Page();
             }
         }
     }

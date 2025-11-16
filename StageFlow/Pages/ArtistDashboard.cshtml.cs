@@ -1,10 +1,13 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using StageFlow.Models;
+using System.Text.Json;
 
 namespace StageFlow.Pages
 {
     public class ArtistDashboardModel : PageModel
     {
+        public User? CurrentUser { get; set; }
         public DashboardStats Stats { get; set; } = new();
         public List<BookingViewModel> PendingBookings { get; set; } = new();
         public List<BookingViewModel> UpcomingBookings { get; set; } = new();
@@ -28,6 +31,19 @@ namespace StageFlow.Pages
 
         public IActionResult OnGet()
         {
+            // Check authentication and role
+            var userJson = HttpContext.Session.GetString("user");
+            if (string.IsNullOrEmpty(userJson))
+            {
+                return RedirectToPage("/Login");
+            }
+
+            CurrentUser = JsonSerializer.Deserialize<User>(userJson);
+            if (CurrentUser?.Role != "artist")
+            {
+                return RedirectToPage("/Login");
+            }
+
             LoadDashboardData();
             return Page();
         }

@@ -1,10 +1,13 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using StageFlow.Models;
+using System.Text.Json;
 
 namespace StageFlow.Pages
 {
     public class AdminDashboardModel : PageModel
     {
+        public User? CurrentUser { get; set; }
         public List<UserViewModel> Users { get; set; } = new();
         public List<AdminBookingViewModel> Bookings { get; set; } = new();
         public List<LogViewModel> Logs { get; set; } = new();
@@ -42,6 +45,19 @@ namespace StageFlow.Pages
 
         public IActionResult OnGet(string tab = "users")
         {
+            // Check authentication and role
+            var userJson = HttpContext.Session.GetString("user");
+            if (string.IsNullOrEmpty(userJson))
+            {
+                return RedirectToPage("/Login");
+            }
+
+            CurrentUser = JsonSerializer.Deserialize<User>(userJson);
+            if (CurrentUser?.Role != "admin")
+            {
+                return RedirectToPage("/Login");
+            }
+
             CurrentTab = tab;
             LoadDashboardData();
             return Page();
