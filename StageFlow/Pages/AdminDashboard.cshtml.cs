@@ -72,7 +72,7 @@ namespace StageFlow.Pages
             Response.Cookies.Append("auth_token", "", new CookieOptions
             {
                 Expires = DateTimeOffset.Now.AddDays(-1), // Expire immediately
-                HttpOnly = true,
+                HttpOnly = false,
                 Secure = false, // Set to true in production (HTTPS)
                 SameSite = SameSiteMode.Strict,
                 Path = "/"

@@ -112,6 +112,25 @@ namespace PRN_API.Controllers
             _context.Users.Add(user);
             await _context.SaveChangesAsync();
 
+            // Create artist profile for artist users
+            if (user.Role == "artist")
+            {
+                var artistProfile = new ArtistProfile
+                {
+                    UserId = user.Id,
+                    StageName = user.FullName, // Default stage name = full name
+                    Genres = "",
+                    PricePerHour = 500000, // Default price
+                    Location = "",
+                    RatingAvg = 0,
+                    ExperienceYears = 0,
+                    SocialLinks = ""
+                };
+
+                _context.ArtistProfiles.Add(artistProfile);
+                await _context.SaveChangesAsync();
+            }
+
             var token = GenerateToken(user);
 
             return Ok(new AuthResponse

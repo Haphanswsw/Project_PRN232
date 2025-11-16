@@ -32,11 +32,13 @@ namespace StageFlow.Pages
             // Clear all session data
             HttpContext.Session.Clear();
 
-            // Clear JWT cookie
+            // Clear JWT cookie - match exact options with login
             Response.Cookies.Append("auth_token", "", new CookieOptions
             {
                 Expires = DateTimeOffset.Now.AddDays(-1),
-                HttpOnly = true,
+                HttpOnly = false,
+                Secure = false,
+                SameSite = SameSiteMode.Strict,
                 Path = "/"
             });
             Response.Cookies.Delete("auth_token");

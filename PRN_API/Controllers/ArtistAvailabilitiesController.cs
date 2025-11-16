@@ -109,9 +109,164 @@ namespace PRN_API.Controllers
             return NoContent();
         }
 
+        // GET: api/ArtistAvailabilities/test - Test database connection
+        [HttpGet("test")]
+        [AllowAnonymous]
+        public async Task<IActionResult> TestDatabaseConnection()
+        {
+            try
+            {
+                var count = await _context.ArtistAvailabilities.CountAsync();
+                var users = await _context.Users.CountAsync();
+
+                return Ok(new {
+                    message = "Database connected successfully",
+                    artistAvailabilitiesCount = count,
+                    usersCount = users
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new {
+                    message = "Database connection failed",
+                    error = ex.Message
+                });
+            }
+        }
+
+        // GET: api/ArtistAvailabilities/my - Get my availabilities
+        [HttpGet("my")]
+        [Authorize]
+        public async Task<ActionResult<IEnumerable<object>>> GetMyAvailabilities()
+        {
+            var userIdClaim = User.Claims.FirstOrDefault(c => c.Type == "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier");
+            if (userIdClaim == null || !int.TryParse(userIdClaim.Value, out int userId))
+            {
+                return Unauthorized("Invalid or missing user token");
+            }
+
+            // Get artist profile ID from user ID
+            var artistProfile = await _context.ArtistProfiles.FirstOrDefaultAsync(ap => ap.UserId == userId);
+            if (artistProfile == null)
+            {
+                return BadRequest("Artist profile not found");
+            }
+
+            var profileId = artistProfile.Id;
+
+            var availabilities = await _context.ArtistAvailabilities
+                .Where(a => a.ArtistId == profileId && !a.IsBooked)
+                .OrderBy(a => a.StartTime)
+                .ToListAsync();
+
+            // Return availability slots with formatted times
+            var result = availabilities.Select(a => new {
+                a.Id,
+                a.ArtistId,
+                Date = a.StartTime.ToString("yyyy-MM-dd"),
+                StartTime = a.StartTime.ToString("HH:mm"),
+                EndTime = a.EndTime.ToString("HH:mm"),
+                a.IsBooked,
+                a.CreatedAt
+            });
+
+            return Ok(result);
+        }
+
+        // POST: api/ArtistAvailabilities/my - Add new availability slot
+        [HttpPost("my")]
+        [Authorize]
+        public async Task<ActionResult<ArtistAvailability>> AddMyAvailability([FromBody] AvailableSlotRequest request)
+        {
+            var userIdClaim = User.Claims.FirstOrDefault(c => c.Type == "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier");
+            if (userIdClaim == null || !int.TryParse(userIdClaim.Value, out int userId))
+            {
+                return Unauthorized("Invalid or missing user token");
+            }
+
+            // Get artist profile ID from user ID
+            var artistProfile = await _context.ArtistProfiles.FirstOrDefaultAsync(ap => ap.UserId == userId);
+            if (artistProfile == null)
+            {
+                return BadRequest("Artist profile not found");
+            }
+
+            var profileId = artistProfile.Id;
+
+            // Parse date and time strings and combine them
+            var startDateTime = DateTime.Parse($"{request.Date} {request.StartTime}");
+            var endDateTime = DateTime.Parse($"{request.Date} {request.EndTime}");
+
+            var availability = new ArtistAvailability
+            {
+                ArtistId = (int)profileId,  // Store profile ID, not user ID!
+                StartTime = startDateTime,
+                EndTime = endDateTime,
+                IsBooked = false,
+                CreatedAt = DateTime.Now
+            };
+
+            Console.WriteLine($"[API] Adding availability: UserId={userId}, ProfileId={profileId}, StartTime={startDateTime}, EndTime={endDateTime}");
+
+            _context.ArtistAvailabilities.Add(availability);
+
+            try
+            {
+                var result = await _context.SaveChangesAsync();
+                Console.WriteLine($"[API] SaveChanges result: {result}, New ID: {availability.Id}");
+
+                return CreatedAtAction("GetArtistAvailability", new { id = availability.Id }, availability);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[API] Database error: {ex.Message}");
+                return StatusCode(500, new { message = "Database error occurred", error = ex.Message });
+            }
+        }
+
+        // DELETE: api/ArtistAvailabilities/my/5 - Delete my availability
+        [HttpDelete("my/{id}")]
+        [Authorize]
+        public async Task<IActionResult> DeleteMyAvailability(int id)
+        {
+            var userIdClaim = User.Claims.FirstOrDefault(c => c.Type == "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier");
+            if (userIdClaim == null || !int.TryParse(userIdClaim.Value, out int userId))
+            {
+                return Unauthorized("Invalid or missing user token");
+            }
+
+            // Get artist profile ID from user ID
+            var artistProfile = await _context.ArtistProfiles.FirstOrDefaultAsync(ap => ap.UserId == userId);
+            if (artistProfile == null)
+            {
+                return BadRequest("Artist profile not found");
+            }
+
+            var profileId = artistProfile.Id;
+
+            var availability = await _context.ArtistAvailabilities.FindAsync(id);
+            if (availability == null || availability.ArtistId != profileId)
+            {
+                return NotFound();
+            }
+
+            _context.ArtistAvailabilities.Remove(availability);
+            await _context.SaveChangesAsync();
+
+            return NoContent();
+        }
+
         private bool ArtistAvailabilityExists(int id)
         {
             return _context.ArtistAvailabilities.Any(e => e.Id == id);
         }
+    }
+
+    // Request models
+    public class AvailableSlotRequest
+    {
+        public string Date { get; set; } = null!;
+        public string StartTime { get; set; } = null!;
+        public string EndTime { get; set; } = null!;
     }
 }

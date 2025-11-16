@@ -23,6 +23,7 @@ namespace StageFlow.Pages
         public class BookingViewModel
         {
             public int Id { get; set; }
+            public int ArtistId { get; set; }
             public string ArtistName { get; set; } = string.Empty;
             public string StageName { get; set; } = string.Empty;
             public string EventTitle { get; set; } = string.Empty;
@@ -96,6 +97,7 @@ namespace StageFlow.Pages
                             return new BookingViewModel
                             {
                                 Id = b.GetProperty("id").GetInt32(),
+                                ArtistId = b.GetProperty("artistId").GetInt32(),
                                 EventTitle = b.GetProperty("eventTitle").GetString() ?? "",
                                 EventLocation = b.GetProperty("eventLocation").GetString() ?? "",
                                 StartTime = b.GetProperty("startTime").GetDateTime(),

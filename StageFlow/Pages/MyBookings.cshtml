@@ -84,7 +84,14 @@
                                         @booking.Status
                                     </span>
                                 </div>
-                                <p class="text-amber-400 mb-2">@booking.ArtistName</p>
+                                @if (booking.ArtistId > 0)
+                                {
+                                    <a href="/ArtistDetail?id=@booking.ArtistId" class="text-amber-400 hover:text-amber-300 transition-colors mb-2 inline-block">@booking.ArtistName</a>
+                                }
+                                else
+                                {
+                                    <span class="text-amber-400 mb-2 inline-block">@booking.ArtistName</span>
+                                }
                                 <p class="text-slate-400 mb-3">@booking.EventLocation</p>
                                 <div class="flex flex-wrap gap-4 text-sm text-slate-500">
                                     <span>📅 @booking.StartTime.ToString("dd/MM/yyyy HH:mm") - @booking.EndTime.ToString("HH:mm")</span>

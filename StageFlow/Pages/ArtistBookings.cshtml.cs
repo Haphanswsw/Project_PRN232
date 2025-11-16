@@ -1,12 +1,17 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using StageFlow.Models;
+using System.Net.Http;
 using System.Text.Json;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using StageFlow.Models;
 
 namespace StageFlow.Pages
 {
     public class ArtistBookingsModel : PageModel
     {
+        private readonly HttpClient _httpClient;
+
         public User? CurrentUser { get; set; }
         public List<BookingDetails> AllBookings { get; set; } = new();
         public List<BookingDetails> PendingBookings { get; set; } = new();
@@ -15,18 +20,36 @@ namespace StageFlow.Pages
         public List<BookingDetails> CancelledBookings { get; set; } = new();
         public string ActiveTab { get; set; } = "pending";
 
+        public ArtistBookingsModel(HttpClient httpClient)
+        {
+            _httpClient = httpClient;
+        }
+
         public class BookingDetails
         {
             public int Id { get; set; }
             public string EventTitle { get; set; } = string.Empty;
             public string CustomerName { get; set; } = string.Empty;
-            public string StartTime { get; set; } = string.Empty;
+            public DateTime StartTime { get; set; }
+            public DateTime EndTime { get; set; }
             public string Status { get; set; } = string.Empty;
             public decimal Price { get; set; }
-            public string Location { get; set; } = string.Empty;
+            public string EventLocation { get; set; } = string.Empty;
         }
 
-        public IActionResult OnGet(string tab = "pending")
+        private class ArtistBookingApiModel
+        {
+            public int Id { get; set; }
+            public string EventTitle { get; set; } = string.Empty;
+            public string EventLocation { get; set; } = string.Empty;
+            public DateTime StartTime { get; set; }
+            public DateTime EndTime { get; set; }
+            public string Status { get; set; } = string.Empty;
+            public decimal Price { get; set; }
+            public string CustomerName { get; set; } = string.Empty;
+        }
+
+        public async Task<IActionResult> OnGet(string tab = "pending")
         {
             // Check authentication and role - Artists only
             var userJson = HttpContext.Session.GetString("user");
@@ -42,26 +65,26 @@ namespace StageFlow.Pages
             }
 
             ActiveTab = tab;
-            LoadBookings();
+            await LoadArtistBookings();
             return Page();
         }
 
-        public IActionResult OnPostAcceptBooking(int bookingId)
+        public async Task<IActionResult> OnPostAcceptBooking(int bookingId)
         {
-            // Handle accept logic
-            return RedirectToPage();
+            await UpdateBookingStatus(bookingId, "Confirmed");
+            return RedirectToPage(new { tab = "confirmed" });
         }
 
-        public IActionResult OnPostRejectBooking(int bookingId)
+        public async Task<IActionResult> OnPostRejectBooking(int bookingId)
         {
-            // Handle reject logic
-            return RedirectToPage();
+            await UpdateBookingStatus(bookingId, "Cancelled");
+            return RedirectToPage(new { tab = "cancelled" });
         }
 
-        public IActionResult OnPostCancelBooking(int bookingId)
+        public async Task<IActionResult> OnPostCancelBooking(int bookingId)
         {
-            // Handle cancel logic
-            return RedirectToPage();
+            await UpdateBookingStatus(bookingId, "Cancelled");
+            return RedirectToPage(new { tab = "cancelled" });
         }
 
         public IActionResult OnPostLogout()
@@ -86,30 +109,111 @@ namespace StageFlow.Pages
             return RedirectToPage("/Login");
         }
 
-        private void LoadBookings()
+        private async Task LoadArtistBookings()
         {
-            AllBookings = new List<BookingDetails>
+            try
             {
-                new() { Id = 1, EventTitle = "Tiệc sinh nhật", CustomerName = "Nguyễn Văn A", StartTime = "2025-01-15 19:00", Status = "pending", Price = 1500000, Location = "Hà Nội" },
-                new() { Id = 2, EventTitle = "Đám cưới", CustomerName = "Trần Thị B", StartTime = "2025-01-20 18:00", Status = "confirmed", Price = 3000000, Location = "TP.HCM" },
-                new() { Id = 3, EventTitle = "Sự kiện công ty", CustomerName = "Lê Văn C", StartTime = "2024-12-20 19:00", Status = "completed", Price = 2100000, Location = "Đà Nẵng" },
-                new() { Id = 4, EventTitle = "Hội thảo", CustomerName = "Phạm Văn D", StartTime = "2024-12-15 14:00", Status = "cancelled", Price = 1800000, Location = "Hà Nội" },
-            };
+                // Get JWT token from cookie for API authentication
+                var token = Request.Cookies["auth_token"];
+                if (string.IsNullOrEmpty(token))
+                {
+                    // No JWT token, bookings will be empty
+                    AllBookings = new List<BookingDetails>();
+                    return;
+                }
 
-            PendingBookings = AllBookings.Where(b => b.Status == "pending").ToList();
-            ConfirmedBookings = AllBookings.Where(b => b.Status == "confirmed").ToList();
-            CompletedBookings = AllBookings.Where(b => b.Status == "completed").ToList();
-            CancelledBookings = AllBookings.Where(b => b.Status == "cancelled").ToList();
+                var apiUrl = "http://localhost:5293/api/Bookings/artist-bookings";
+
+                // Clear existing headers and add authorization
+                _httpClient.DefaultRequestHeaders.Clear();
+                _httpClient.DefaultRequestHeaders.Authorization =
+                    new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+                var response = await _httpClient.GetAsync(apiUrl);
+
+                if (response.IsSuccessStatusCode)
+                {
+                    var jsonResponse = await response.Content.ReadAsStringAsync();
+                    var apiBookings = JsonSerializer.Deserialize<List<ArtistBookingApiModel>>(jsonResponse,
+                        new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+                    if (apiBookings != null)
+                    {
+                        AllBookings = apiBookings.Select(apiBooking => new BookingDetails
+                        {
+                            Id = apiBooking.Id,
+                            EventTitle = apiBooking.EventTitle,
+                            CustomerName = apiBooking.CustomerName ?? "Unknown Customer",
+                            StartTime = apiBooking.StartTime,
+                            EndTime = apiBooking.EndTime,
+                            Status = apiBooking.Status,
+                            Price = apiBooking.Price,
+                            EventLocation = apiBooking.EventLocation
+                        }).ToList();
+                    }
+                    else
+                    {
+                        AllBookings = new List<BookingDetails>();
+                    }
+                }
+                else
+                {
+                    AllBookings = new List<BookingDetails>();
+                }
+            }
+            catch (Exception)
+            {
+                AllBookings = new List<BookingDetails>();
+            }
+
+            // Categorize bookings
+            PendingBookings = AllBookings.Where(b => b.Status == "Pending").ToList();
+            ConfirmedBookings = AllBookings.Where(b => b.Status == "Confirmed").ToList();
+            CompletedBookings = AllBookings.Where(b => b.Status == "Completed").ToList();
+            CancelledBookings = AllBookings.Where(b => b.Status == "Cancelled").ToList();
+        }
+
+        private async Task UpdateBookingStatus(int bookingId, string status)
+        {
+            try
+            {
+                // Get JWT token from cookie for API authentication
+                var token = Request.Cookies["auth_token"];
+                if (string.IsNullOrEmpty(token))
+                {
+                    return;
+                }
+
+                var apiUrl = $"http://localhost:5293/api/Bookings/{bookingId}/status";
+
+                // Clear existing headers and add authorization
+                _httpClient.DefaultRequestHeaders.Clear();
+                _httpClient.DefaultRequestHeaders.Authorization =
+                    new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+
+                var requestData = new { Status = status };
+                var response = await _httpClient.PutAsJsonAsync(apiUrl, requestData);
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    // Handle error - could add TempData message here
+                    Console.WriteLine($"Failed to update booking status: {response.StatusCode}");
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error updating booking status: {ex.Message}");
+            }
         }
 
         public string GetStatusText(string status)
         {
             return status switch
             {
-                "pending" => "Chờ duyệt",
-                "confirmed" => "Đã xác nhận",
-                "completed" => "Đã hoàn thành",
-                "cancelled" => "Đã hủy",
+                "Pending" => "Chờ duyệt",
+                "Confirmed" => "Đã xác nhận",
+                "Completed" => "Đã hoàn thành",
+                "Cancelled" => "Đã hủy",
                 _ => status
             };
         }

@@ -1,22 +1,33 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using StageFlow.Models;
+using System.Net.Http;
 using System.Text.Json;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using StageFlow.Models;
 
 namespace StageFlow.Pages
 {
     public class ArtistDashboardModel : PageModel
     {
+        private readonly HttpClient _httpClient;
+
         public User? CurrentUser { get; set; }
         public DashboardStats Stats { get; set; } = new();
         public List<BookingViewModel> PendingBookings { get; set; } = new();
         public List<BookingViewModel> UpcomingBookings { get; set; } = new();
+        public ArtistProfileData? ArtistProfile { get; set; }
+
+        public ArtistDashboardModel(HttpClient httpClient)
+        {
+            _httpClient = httpClient;
+        }
 
         public class DashboardStats
         {
-            public decimal MonthlyRevenue { get; set; } = 25000000;
-            public int PendingCount { get; set; } = 5;
-            public decimal AvgRating { get; set; } = 4.8M;
+            public decimal MonthlyRevenue { get; set; }
+            public int PendingCount { get; set; }
+            public decimal AvgRating { get; set; }
         }
 
         public class BookingViewModel
@@ -24,12 +35,37 @@ namespace StageFlow.Pages
             public int Id { get; set; }
             public string EventTitle { get; set; } = string.Empty;
             public string CustomerName { get; set; } = string.Empty;
-            public string EventDate { get; set; } = string.Empty;
-            public string StartTime { get; set; } = string.Empty;
+            public DateTime StartTime { get; set; }
+            public DateTime EndTime { get; set; }
+            public string Status { get; set; } = string.Empty;
             public decimal Price { get; set; }
+            public string EventLocation { get; set; } = string.Empty;
         }
 
-        public IActionResult OnGet()
+        public class ArtistProfileData
+        {
+            public int Id { get; set; }
+            public int UserId { get; set; }
+            public string StageName { get; set; } = string.Empty;
+            public string Genres { get; set; } = string.Empty;
+            public decimal PricePerHour { get; set; }
+            public string Location { get; set; } = string.Empty;
+            public decimal? RatingAvg { get; set; }
+            public byte? ExperienceYears { get; set; }
+            public string? SocialLinks { get; set; }
+            public UserData? User { get; set; }
+
+            public class UserData
+            {
+                public string FullName { get; set; } = string.Empty;
+                public string Email { get; set; } = string.Empty;
+                public string Phone { get; set; } = string.Empty;
+                public string? AvatarUrl { get; set; }
+                public string? Bio { get; set; }
+            }
+        }
+
+        public async Task<IActionResult> OnGet()
         {
             // Check authentication and role
             var userJson = HttpContext.Session.GetString("user");
@@ -44,7 +80,7 @@ namespace StageFlow.Pages
                 return RedirectToPage("/Login");
             }
 
-            LoadDashboardData();
+            await LoadDashboardDataAsync();
             return Page();
         }
 
@@ -80,7 +116,7 @@ namespace StageFlow.Pages
             var expireOptions = new CookieOptions
             {
                 Expires = DateTimeOffset.Now.AddDays(-1), // Expire immediately
-                HttpOnly = true,
+                HttpOnly = false,
                 Secure = false, // Set to true in production (HTTPS)
                 SameSite = SameSiteMode.Strict,
                 Path = "/"
@@ -101,23 +137,105 @@ namespace StageFlow.Pages
             return RedirectToPage("/Login");
         }
 
-        private void LoadDashboardData()
+        private async Task LoadDashboardDataAsync()
         {
-            Stats = new DashboardStats();
-
-            // Mock pending bookings
-            PendingBookings = new List<BookingViewModel>
+            try
             {
-                new() { Id = 1, EventTitle = "Tiệc sinh nhật", CustomerName = "Nguyễn Văn A", EventDate = "2025-01-15", StartTime = "19:00", Price = 1500000 },
-                new() { Id = 2, EventTitle = "Sự kiện công ty", CustomerName = "Trần Thị B", EventDate = "2025-01-16", StartTime = "18:00", Price = 2000000 },
-                new() { Id = 3, EventTitle = "Đám cưới", CustomerName = "Lê Văn C", EventDate = "2025-01-18", StartTime = "17:00", Price = 3000000 },
-            };
+                // Get JWT token from cookie for API authentication
+                var token = Request.Cookies["auth_token"];
+                if (string.IsNullOrEmpty(token))
+                {
+                    // If no token, use empty data
+                    Stats = new DashboardStats();
+                    PendingBookings = new List<BookingViewModel>();
+                    UpcomingBookings = new List<BookingViewModel>();
+                    return;
+                }
 
-            // Mock upcoming bookings
-            UpcomingBookings = new List<BookingViewModel>
+                // Load artist profile
+                await LoadArtistProfileAsync();
+
+                // Load bookings
+                await LoadArtistBookingsAsync();
+
+                // Calculate stats
+                CalculateStats();
+            }
+            catch (Exception)
             {
-                new() { Id = 4, EventTitle = "Đám cưới", CustomerName = "Phạm Văn D", EventDate = "2025-01-20", StartTime = "19:00", Price = 3000000 },
-                new() { Id = 5, EventTitle = "Hội thảo", CustomerName = "Hoàng Thị E", EventDate = "2025-01-22", StartTime = "14:00", Price = 1800000 },
+                // If error, use empty data
+                Stats = new DashboardStats();
+                PendingBookings = new List<BookingViewModel>();
+                UpcomingBookings = new List<BookingViewModel>();
+            }
+        }
+
+        private async Task LoadArtistProfileAsync()
+        {
+            var apiUrl = "http://localhost:5293/api/ArtistProfiles/my-profile";
+
+            // Clear existing headers and add authorization
+            _httpClient.DefaultRequestHeaders.Clear();
+            _httpClient.DefaultRequestHeaders.Authorization =
+                new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", Request.Cookies["auth_token"]);
+
+            var response = await _httpClient.GetAsync(apiUrl);
+
+            if (response.IsSuccessStatusCode)
+            {
+                var jsonResponse = await response.Content.ReadAsStringAsync();
+                ArtistProfile = JsonSerializer.Deserialize<ArtistProfileData>(jsonResponse,
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            }
+        }
+
+        private async Task LoadArtistBookingsAsync()
+        {
+            var apiUrl = "http://localhost:5293/api/Bookings/artist-bookings";
+
+            var response = await _httpClient.GetAsync(apiUrl);
+
+            if (response.IsSuccessStatusCode)
+            {
+                var jsonResponse = await response.Content.ReadAsStringAsync();
+                var apiBookings = JsonSerializer.Deserialize<List<dynamic>>(jsonResponse,
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+                if (apiBookings != null)
+                {
+                    var allBookings = apiBookings.Select(b =>
+                    {
+                        // Parse JSON properties properly
+                        JsonElement jElement = (JsonElement)b;
+                        var obj = JsonSerializer.Deserialize<Dictionary<string, object>>(jElement.ToString());
+
+                        return new BookingViewModel
+                        {
+                            Id = int.Parse(obj["id"].ToString()),
+                            EventTitle = obj["eventTitle"]?.ToString() ?? "",
+                            CustomerName = obj["customerName"]?.ToString() ?? "Unknown Customer",
+                            StartTime = DateTime.Parse(obj["startTime"].ToString()),
+                            EndTime = DateTime.Parse(obj["endTime"].ToString()),
+                            Status = obj["status"]?.ToString() ?? "",
+                            Price = decimal.Parse(obj["price"].ToString()),
+                            EventLocation = obj["eventLocation"]?.ToString() ?? ""
+                        };
+                    }).ToList();
+
+                    PendingBookings = allBookings.Where(b => b.Status == "Pending").Take(5).ToList();
+                    UpcomingBookings = allBookings.Where(b => b.Status == "Confirmed" &&
+                        b.StartTime > DateTime.Now).OrderBy(b => b.StartTime).Take(5).ToList();
+                }
+            }
+        }
+
+        private void CalculateStats()
+        {
+            Stats = new DashboardStats
+            {
+                PendingCount = PendingBookings.Count,
+                AvgRating = ArtistProfile?.RatingAvg ?? 0,
+                MonthlyRevenue = UpcomingBookings.Sum(b => b.Price)
             };
         }
     }

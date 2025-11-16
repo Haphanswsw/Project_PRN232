@@ -145,9 +145,105 @@ namespace PRN_API.Controllers
             return NoContent();
         }
 
+        // GET: api/ArtistProfiles/my-profile - Get artist's own profile
+        [HttpGet("my-profile")]
+        [Authorize]
+        public async Task<ActionResult<object>> GetMyArtistProfile()
+        {
+            // Get the user ID from JWT token
+            var userIdClaim = User.Claims.FirstOrDefault(c => c.Type == "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier");
+            if (userIdClaim == null || !int.TryParse(userIdClaim.Value, out int artistId))
+            {
+                return Unauthorized("Invalid or missing user token");
+            }
+
+            var artistProfile = await _context.ArtistProfiles
+                .Include(ap => ap.User)
+                .FirstOrDefaultAsync(ap => ap.UserId == artistId);
+
+            if (artistProfile == null)
+            {
+                return NotFound("Artist profile not found");
+            }
+
+            return new {
+                artistProfile.Id,
+                artistProfile.UserId,
+                artistProfile.StageName,
+                artistProfile.Genres,
+                artistProfile.PricePerHour,
+                artistProfile.Location,
+                artistProfile.RatingAvg,
+                artistProfile.ExperienceYears,
+                artistProfile.SocialLinks,
+                User = artistProfile.User != null ? new {
+                    artistProfile.User.Id,
+                    artistProfile.User.FullName,
+                    artistProfile.User.Email,
+                    artistProfile.User.Phone,
+                    artistProfile.User.AvatarUrl,
+                    artistProfile.User.Bio
+                } : null
+            };
+        }
+
+        // PUT: api/ArtistProfiles/my-profile - Update artist's own profile (including avatar)
+        [HttpPut("my-profile")]
+        [Authorize]
+        public async Task<IActionResult> UpdateMyArtistProfile([FromBody] ArtistProfileUpdateRequest request)
+        {
+            // Get the user ID from JWT token
+            var userIdClaim = User.Claims.FirstOrDefault(c => c.Type == "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier");
+            if (userIdClaim == null || !int.TryParse(userIdClaim.Value, out int artistId))
+            {
+                return Unauthorized("Invalid or missing user token");
+            }
+
+            var artistProfile = await _context.ArtistProfiles
+                .FirstOrDefaultAsync(ap => ap.UserId == artistId);
+
+            if (artistProfile == null)
+            {
+                return NotFound("Artist profile not found");
+            }
+
+            // Update artist profile fields
+            artistProfile.StageName = request.StageName;
+            artistProfile.Genres = request.Genres;
+            artistProfile.PricePerHour = request.PricePerHour;
+            artistProfile.Location = request.Location;
+            artistProfile.ExperienceYears = (byte)request.ExperienceYears;
+            artistProfile.SocialLinks = request.SocialLinks;
+
+            // Also update user's avatar URL and bio if provided
+            var user = await _context.Users.FindAsync(artistId);
+            if (user != null && (request.AvatarUrl != null || request.Bio != null))
+            {
+                if (request.AvatarUrl != null) user.AvatarUrl = request.AvatarUrl;
+                if (request.Bio != null) user.Bio = request.Bio;
+            }
+
+            await _context.SaveChangesAsync();
+
+            return Ok();
+        }
+
         private bool ArtistProfileExists(int id)
         {
             return _context.ArtistProfiles.Any(e => e.Id == id);
         }
+    }
+
+    // Request models
+    public class ArtistProfileUpdateRequest
+    {
+        public string StageName { get; set; } = null!;
+        public string Genres { get; set; } = null!;
+        public decimal PricePerHour { get; set; }
+        public string Location { get; set; } = null!;
+        public int ExperienceYears { get; set; }
+        public string? SocialLinks { get; set; }
+        public string? AvatarUrl { get; set; }
+        public string? Bio { get; set; }
     }
 }

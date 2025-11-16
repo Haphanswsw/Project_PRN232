@@ -146,28 +146,49 @@ namespace StageFlow.Pages
                 if (response.IsSuccessStatusCode)
                 {
                     var jsonResponse = await response.Content.ReadAsStringAsync();
+                    Console.WriteLine($"[ArtistDetail] API Response for artist {artistId}: {jsonResponse}");
+
                     var slots = JsonSerializer.Deserialize<List<AvailabilitySlotApiModel>>(jsonResponse,
                         new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
 
-                    if (slots != null)
+                    Console.WriteLine($"[ArtistDetail] Deserialized {slots?.Count ?? 0} slots");
+
+                    if (slots != null && slots.Count > 0)
                     {
-                        AvailabilitySlots = slots.Select(s => new AvailabilitySlotViewModel
-                        {
-                            Id = s.Id,
-                            Date = s.StartTime?.ToString("yyyy-MM-dd") ?? "",
-                            StartTime = s.StartTime?.ToString("HH:mm") ?? "",
-                            EndTime = s.EndTime?.ToString("HH:mm") ?? "",
-                            IsBooked = s.IsBooked
+                        AvailabilitySlots = slots.Select(s => {
+                            var dateStr = s.StartTime?.ToString("yyyy-MM-dd") ?? "";
+                            var startStr = s.StartTime?.ToString("HH:mm") ?? "";
+                            var endStr = s.EndTime?.ToString("HH:mm") ?? "";
+
+                            Console.WriteLine($"[ArtistDetail] Slot {s.Id}: Date={dateStr}, Start={startStr}, End={endStr}, IsBooked={s.IsBooked}");
+
+                            return new AvailabilitySlotViewModel
+                            {
+                                Id = s.Id,
+                                Date = dateStr,
+                                StartTime = startStr,
+                                EndTime = endStr,
+                                IsBooked = s.IsBooked
+                            };
                         }).ToList();
+
+                        Console.WriteLine($"[ArtistDetail] Final AvailabilitySlots count: {AvailabilitySlots.Count}");
+                    }
+                    else
+                    {
+                        Console.WriteLine($"[ArtistDetail] No slots found for artist {artistId}");
+                        AvailabilitySlots = new List<AvailabilitySlotViewModel>();
                     }
                 }
                 else
                 {
+                    Console.WriteLine($"[ArtistDetail] API call failed for artist {artistId}: {response.StatusCode}");
                     AvailabilitySlots = new List<AvailabilitySlotViewModel>();
                 }
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                Console.WriteLine($"[ArtistDetail] Exception for artist {artistId}: {ex.Message}");
                 AvailabilitySlots = new List<AvailabilitySlotViewModel>();
             }
         }
@@ -254,6 +275,13 @@ namespace StageFlow.Pages
             string eventLocation,
             int availabilitySlotId)
         {
+            // Extract artist ID from route parameters since Artist.Id might not be loaded in POST
+            var artistIdStr = RouteData.Values["id"]?.ToString() ?? "0";
+            if (!int.TryParse(artistIdStr, out int artistId))
+            {
+                artistId = 0; // fallback
+            }
+
             try
             {
                 // Get JWT token from cookie
@@ -293,19 +321,19 @@ namespace StageFlow.Pages
                 else if (postResponse.StatusCode == System.Net.HttpStatusCode.Conflict)
                 {
                     TempData["ErrorMessage"] = "Lịch hẹn này vừa được đặt. Vui lòng chọn lịch khác!";
-                    return RedirectToPage(new { id = Artist.Id });
+                    return RedirectToPage(new { id = artistId });
                 }
                 else
                 {
                     var error = await postResponse.Content.ReadAsStringAsync();
                     TempData["ErrorMessage"] = $"Có lỗi xảy ra: {error}";
-                    return RedirectToPage(new { id = Artist.Id });
+                    return RedirectToPage(new { id = artistId });
                 }
             }
             catch (Exception)
             {
                 TempData["ErrorMessage"] = "Lỗi kết nối server. Vui lòng thử lại sau!";
-                return RedirectToPage(new { id = Artist.Id });
+                return RedirectToPage(new { id = artistId });
             }
         }
 

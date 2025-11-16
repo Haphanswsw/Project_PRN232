@@ -57,10 +57,10 @@ namespace StageFlow.Pages
 
                     if (authResponse?.Success == true)
                     {
-                        // Store token in cookie - MATCH EXACT OPTIONS WITH LOGOUT
+                        // Store token in cookie (remove HttpOnly so JavaScript can access it)
                         Response.Cookies.Append("auth_token", authResponse.Token, new CookieOptions
                         {
-                            HttpOnly = true,
+                            HttpOnly = false, // Allow JavaScript to read this cookie
                             Secure = false, // Set to true in production (HTTPS)
                             SameSite = SameSiteMode.Strict,
                             Path = "/", // Must match logout path

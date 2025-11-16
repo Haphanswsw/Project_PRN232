@@ -69,10 +69,13 @@ namespace StageFlow.Pages
 
                     if (authResponse?.Success == true)
                     {
-                        // Store token in cookie
+                        // Store token in cookie (allow JavaScript access)
                         Response.Cookies.Append("auth_token", authResponse.Token, new CookieOptions
                         {
-                            HttpOnly = true,
+                            HttpOnly = false, // Allow JavaScript to access
+                            Secure = false, // Set to true in production (HTTPS)
+                            SameSite = SameSiteMode.Strict,
+                            Path = "/", // Match login path
                             Expires = DateTime.Now.AddHours(1)
                         });
 

@@ -1,26 +1,49 @@
-const mockAvailabilitySlots = [
-  { id: 1, date: "2025-01-15", start_time: "19:00", end_time: "22:00" },
-  { id: 2, date: "2025-01-16", start_time: "18:00", end_time: "21:00" },
-  { id: 3, date: "2025-01-17", start_time: "20:00", end_time: "23:00" },
-  { id: 4, date: "2025-01-18", start_time: "19:00", end_time: "22:00" },
-  { id: 5, date: "2025-01-19", start_time: "17:00", end_time: "20:00" },
-];
+let availabilitySlots = [];
+
+async function loadAvailabilities() {
+  try {
+    const token = document.cookie.split(';').find(c => c.trim().startsWith('auth_token='))?.split('=')[1];
+
+    const response = await fetch('http://localhost:5293/api/ArtistAvailabilities/my', {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${token}`
+      }
+    });
+
+    if (response.ok) {
+      const data = await response.json();
+      availabilitySlots = data;
+      console.log("[StageFlow] Loaded availabilities:", availabilitySlots);
+    } else {
+      console.error("[StageFlow] Failed to load availabilities:", response.status);
+      availabilitySlots = [];
+    }
+  } catch (error) {
+    console.error("[StageFlow] Error loading availabilities:", error);
+    availabilitySlots = [];
+  }
+
+  renderAvailabilityList();
+}
 
 function renderAvailabilityList() {
   const container = document.getElementById("availabilityList");
-  
-  if (mockAvailabilitySlots.length === 0) {
+
+  console.log("[StageFlow] Rendering slots:", availabilitySlots);
+
+  if (availabilitySlots.length === 0) {
     container.innerHTML = '<p class="text-center text-slate-400 py-8">Chưa có lịch rảnh nào</p>';
     return;
   }
-  
-  container.innerHTML = mockAvailabilitySlots
+
+  container.innerHTML = availabilitySlots
     .map(
       (slot) => `
     <div class="flex justify-between items-center bg-slate-700/50 rounded-lg p-4 border border-slate-600 hover:border-amber-400/50 transition-all">
       <div>
-        <p class="font-semibold text-lg">${formatDate(slot.date)}</p>
-        <p class="text-slate-400">${slot.start_time} - ${slot.end_time}</p>
+        <p class="font-semibold text-lg">${formatDate(slot.Date)}</p>
+        <p class="text-slate-400">${slot.StartTime} - ${slot.EndTime}</p>
       </div>
       <button onclick="deleteSlot(${slot.id})" class="px-4 py-2 bg-red-500/20 text-red-300 rounded-lg hover:bg-red-500/40 transition-all">
         Xóa
@@ -33,42 +56,86 @@ function renderAvailabilityList() {
 
 function formatDate(dateString) {
   const date = new Date(dateString);
-  return date.toLocaleDateString('vi-VN', { 
+  return date.toLocaleDateString('vi-VN', {
     weekday: 'long',
-    year: 'numeric', 
-    month: 'long', 
-    day: 'numeric' 
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric'
   });
 }
 
-function deleteSlot(id) {
+async function deleteSlot(id) {
   console.log("[StageFlow] Deleting slot:", id);
   if (confirm("Bạn có chắc muốn xóa lịch rảnh này?")) {
-    alert("Đã xóa lịch rảnh!");
-    location.reload();
+    try {
+      const token = document.cookie.split(';').find(c => c.trim().startsWith('auth_token='))?.split('=')[1];
+
+      const response = await fetch(`http://localhost:5293/api/ArtistAvailabilities/my/${id}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
+      });
+
+      if (response.ok) {
+        alert("Đã xóa lịch rảnh thành công!");
+        await loadAvailabilities(); // Reload the list
+      } else {
+        alert("Có lỗi xảy ra khi xóa lịch rảnh. Vui lòng thử lại.");
+        console.error("[StageFlow] Delete failed:", response.status);
+      }
+    } catch (error) {
+      console.error("[StageFlow] Error deleting slot:", error);
+      alert("Có lỗi kết nối. Vui lòng thử lại sau.");
+    }
   }
 }
 
-document.getElementById("addAvailabilityForm")?.addEventListener("submit", (e) => {
+document.getElementById("addAvailabilityForm")?.addEventListener("submit", async (e) => {
   e.preventDefault();
-  
+
   const date = document.getElementById("availDate").value;
   const startTime = document.getElementById("startTime").value;
   const endTime = document.getElementById("endTime").value;
-  
+
   console.log("[StageFlow] Adding availability:", { date, startTime, endTime });
-  
-  alert("Đã thêm lịch rảnh thành công!");
-  
-  // Reset form
-  e.target.reset();
-  
-  // Reload to show new slot
-  location.reload();
+
+  try {
+    const token = document.cookie.split(';').find(c => c.trim().startsWith('auth_token='))?.split('=')[1];
+
+    const response = await fetch('http://localhost:5293/api/ArtistAvailabilities/my', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({
+        Date: date,
+        StartTime: startTime,
+        EndTime: endTime
+      })
+    });
+
+    if (response.ok) {
+      alert("Đã thêm lịch rảnh thành công!");
+
+      // Reset form
+      e.target.reset();
+
+      // Reload the availability list
+      await loadAvailabilities();
+    } else {
+      const errorData = await response.json();
+      console.error("[StageFlow] Add failed:", errorData);
+      alert("Có lỗi xảy ra khi thêm lịch rảnh: " + (errorData.message || "Vui lòng thử lại."));
+    }
+  } catch (error) {
+    console.error("[StageFlow] Error adding availability:", error);
+    alert("Có lỗi kết nối. Vui lòng thử lại sau.");
+  }
 });
 
 document.addEventListener("DOMContentLoaded", () => {
-  renderAvailabilityList();
+  loadAvailabilities();
   console.log("[StageFlow] Availability page loaded");
 });
-
